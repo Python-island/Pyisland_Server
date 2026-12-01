@@ -1,0 +1,9 @@
+{% comment %}只覆盖标题展示以补齐中文提示，登录表单与认证流程继续复用 Unfold。{% endcomment %}
+<div class="border-b border-base-200 mb-8 pb-6 dark:border-base-800">
+    <h1 class="font-semibold">
+        {% if subtitle %}
+            <span class="block text-font-important-light dark:text-font-important-dark">{% if subtitle == 'Welcome back to' %}欢迎回来{% else %}{{ subtitle }}{% endif %}</span>
+        {% endif %}
+        <span class="block font-semibold text-primary-600 tracking-tight text-xl dark:text-primary-500">{{ title }}</span>
+    </h1>
+</div>

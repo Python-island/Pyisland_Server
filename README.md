@@ -62,7 +62,11 @@ npm.cmd run dev
 uv run python manage.py createsuperuser
 ```
 
-启动 Django 后打开 <http://127.0.0.1:8000/admin/>，可以管理用户、板块、帖子和评论。用户新增与密码修改继续使用 Django 原有的加密流程。没有内置管理员账号或固定密码。
+启动 Django 后打开 <http://127.0.0.1:8000/admin/>，使用 Unfold 主题管理用户、用户组、板块、帖子和评论，支持明暗模式切换。用户新增、密码修改和权限继续使用 Django 原有流程，原有管理员账号可直接登录。没有内置管理员账号或固定密码。
+
+Unfold 在 INSTALLED_APPS 中位于 django.contrib.admin 前，业务管理类继承其 ModelAdmin；用户新增、编辑和密码表单也已适配。登录页的中文标题和返回入口由 templates/unfold/helpers 下两个小模板覆盖，认证表单与认证流程仍复用框架。
+
+后台“返回论坛”通过 `FRONTEND_URL` 配置，本地默认指向 Vite 的 5173 端口；生产默认同域根路径，也可在环境中设置完整站点网址。修改主题或升级依赖后重启 Django，必要时强制刷新浏览器缓存。生产部署仍需执行 `uv run python manage.py collectstatic --noinput` 收集主题样式、脚本和字体；不需要为后台安装 Vue 或额外编译 Tailwind。
 
 `seed_demo` 提供 2 个板块、2 篇帖子和 2 条评论。演示作者 `pyisland_demo` 已停用且没有可用密码，不能登录；该命令仅在 `DEBUG=True` 时可用，重复执行不会覆盖已编辑的正文。在 Admin 中新增或修改内容后刷新对应前端页面，即可看到真实数据变化。
 
@@ -122,12 +126,13 @@ npm.cmd run build
 
 构建输出在 `Pyisland_F/dist`。`vite preview` 仅预览构建产物，当前没有 API 反向代理；完整联调使用 `npm.cmd run dev`。生产环境的 Nginx、HTTPS、数据库和媒体存储在阶段 7 配置。
 
-测试使用独立数据库，当前共 76 项，覆盖模型约束、删除策略、评论关系、后台表单、公开字段隐私、筛选与分页、三种身份的写方法限制，以及关联查询数量；不会修改本机数据。pytest 在测试期间默认关闭 DEBUG，演示命令的测试会单独开启调试设置。
+测试使用独立数据库，当前共 80 项，覆盖模型约束、删除策略、评论关系、后台表单与密码修改、用户组和受限职员权限、主题模板及静态资源、公开字段隐私、筛选分页、只读接口的写方法限制和关联查询数量；不会修改本机数据。pytest 在测试期间默认关闭 DEBUG，演示命令的测试会单独开启调试设置。
 
 ## 目录
 
 - `pyisland_bbs/`：Django 配置、路由与无数据库依赖的健康检查。
 - `accounts/`：自定义用户、用户后台和首次迁移。
+- `templates/unfold/helpers/`：登录页的少量中文展示适配。
 - `forum/`：板块、帖子、评论模型、后台、公开序列化器、只读视图、分页、演示命令和迁移。
 - `tests/`：模型、后台、只读接口及演示数据命令测试。
 - `Pyisland_F/src/`：Vue 页面、Router 和 axios 客户端；Pinia 和 Arco Design Vue 已注册，Django Admin 保持独立。

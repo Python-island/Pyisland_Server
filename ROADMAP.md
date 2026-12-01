@@ -13,6 +13,7 @@
 | 跨域 | django-cors-headers | 直接跨域请求时使用明确白名单；Vite 代理请求本身是同源的 |
 | 配置/密钥 | django-environ | 用 .env 管理 SECRET_KEY、数据库等，不写死在代码里 |
 | 图片处理 | Pillow | 头像/配图上传的依赖，Django 生态标准 |
+| 管理后台主题 | django-unfold | 基于 Django Admin 的主题，复用现有管理逻辑和权限，用户表单需单独适配 |
 | 数据库 | 原型 SQLite，正式部署前 PostgreSQL + psycopg v3 | ORM 减少差异；已有数据必须单独迁移与核对，不能只切换配置 |
 | 测试 | pytest + pytest-django | 阶段 1 起覆盖关键模型；阶段 3、4 同步补认证与权限测试，阶段 7 做回归 |
 | 缓存 | Redis（阶段 7） | 前期不装，避免过度设计 |
@@ -24,13 +25,13 @@
 | 路由 | vue-router 4 | Vue 官方路由，唯一选择 |
 | 状态管理 | pinia | Vue 3 官方推荐，替代 Vuex |
 | HTTP 请求 | axios | 拦截器机制方便统一带 token、处理 401 和错误提示 |
-| UI 组件库 | @arco-design/web-vue（Arco Design Vue） | 支持 Vue 3，中文文档友好；用于论坛前端，Django Admin 暂时保持原样 |
+| UI 组件库 | @arco-design/web-vue（Arco Design Vue） | 支持 Vue 3，中文文档友好；用于论坛前端，管理后台使用独立的 Unfold 主题 |
 | Markdown | markdown-it + dompurify | 帖子用 Markdown 写作，dompurify 防 XSS 注入 |
 | 开发联调 | Vite dev proxy | 前端 /api 代理到 Django，开发期无跨域问题 |
 
 **关于 TypeScript**：第一遍做前后端分离，要同时学 API 设计、鉴权、跨域、联调，先保持 JavaScript 把全链路跑通；等阶段 5 之后对架构熟了，再考虑迁移 TS，不要一上来叠加学习成本。
 
-**明确不做的事**：不引入微服务、不引入 Tailwind/UnoCSS（现阶段使用 Arco 与少量自有 CSS）、不早期上 Docker/Redis、不用实验依赖。是否成熟不能只凭 0.x 版本号判断，django-environ 等成熟依赖按维护与兼容情况选择。
+**明确不做的事**：不引入微服务、不在 Vue 中额外引入 Tailwind/UnoCSS（使用 Arco 与少量自有 CSS）、不早期上 Docker/Redis、不用实验依赖。Unfold 内置的编译样式随主题包使用，不另建后台前端工程。是否成熟不能只凭 0.x 版本号判断，django-environ 等成熟依赖按维护与兼容情况选择。
 
 **版本纪律**：保留现有 Django 6.1 与 Vue 3 项目。安装前核对 Python、Django、DRF、SimpleJWT 的兼容情况；官方支持表未列出某版本时不能直接认定不兼容，应运行实际检查。pyproject.toml 约束升级范围，uv.lock 与 package-lock.json 锁定完整依赖；基础冒烟检查不替代阶段 3 的完整认证测试。
 
@@ -228,3 +229,12 @@
 - URL 驱动主列表、评论及板块页码；共享请求逻辑支持取消旧请求，axios 统一错误提示。原健康检查保留在 /status，Admin 保持原样。
 - 验收通过：76 项 pytest、系统检查、无待生成迁移、前端生产构建、实际数据库接口与代理；浏览器验证板块筛选、帖子及评论、真实翻页、刷新和后退保留页码、空评论、失效页码恢复，以及 390px 窄屏无横向溢出。
 - 实际数据未为验收额外新增或删除；保留了用户在 Admin 中建立的内容。下一步是阶段 3：注册、登录、JWT 刷新和退出。
+
+### 2026-12-02：管理后台切换为 Unfold
+
+- 安装并锁定 django-unfold 0.111.0，放在 django.contrib.admin 前加载；配置中文品牌名称、绿色主题与用户可切换的明暗模式。
+- 板块、帖子、评论管理类使用 Unfold ModelAdmin；自定义用户适配新增、编辑和密码修改表单，用户组也重新注册为主题版本，保留 Django 认证、权限及既有业务校验。
+- 用两个小型展示模板补齐登录页中文提示，返回论坛地址通过 FRONTEND_URL 配置；不复制登录表单，不改写认证流程。
+- 80 项回归测试通过；登录页中文与返回网址调整后，对应测试再次通过。检查覆盖用户及内容增删改查、密码哈希、用户组权限和受限职员访问，主题核心静态资源均可找到并通过 HTTP 访问。
+- 系统检查、无待生成迁移、已应用迁移检查及 collectstatic 通过；浏览器验证中文登录页、主题样式和返回论坛链接，保留后台预览供现有管理员登录。
+- 未修改模型或数据库内容，论坛前端仍使用 Arco。下一步仍为阶段 3，后台主题登录不等同于论坛用户注册登录功能。

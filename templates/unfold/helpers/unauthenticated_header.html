@@ -1,0 +1,9 @@
+{% comment %}复用主题原有布局和明暗切换，仅将返回入口改为中文；地址取自 UNFOLD.SITE_URL。{% endcomment %}
+<div class="absolute flex flex-row items-center justify-between left-0 m-4 right-0 top-0">
+    {% if site_url %}
+        <a href="{{ site_url }}" class="flex font-medium gap-2 group items-center text-sm text-primary-600 dark:text-primary-500">返回论坛</a>
+    {% endif %}
+    {% if not theme %}
+        <div class="ml-auto">{% include "unfold/helpers/theme_switch_dropdown.html" %}</div>
+    {% endif %}
+</div>

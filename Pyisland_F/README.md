@@ -4,7 +4,7 @@ Vue 3 + Vite，使用 JavaScript、Vue Router、Pinia、axios 与 Arco Design Vu
 
 main.js 按需全局注册 Arco 的 Alert、Avatar、Breadcrumb、Button、Card、Empty、List、Pagination、Spin 和 Tag。Breadcrumb、List 会一起注册各自的子项组件；后续使用其他组件时在入口补充注册。组件样式统一加载 arco.css，主题色在 style.css 中通过 Arco 的 RGB 色阶变量设置。
 
-此次组件库更换仅作用于 Vue 论坛前端；Django Admin 继续使用 Django 自带的管理页面。
+Arco 仅用于 Vue 论坛前端；Django Admin 通过独立的 Unfold 主题展示，两者不共用组件或构建流程。
 
 在本目录运行 `npm.cmd ci` 安装依赖，`npm.cmd run dev` 启动本地联调，`npm.cmd run build` 构建。
 

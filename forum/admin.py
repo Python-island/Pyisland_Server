@@ -1,12 +1,13 @@
-"""论坛管理后台：提供列表筛选、搜索及受模型校验约束的编辑表单。"""
+"""使用 Unfold 展示论坛后台，保留原有搜索、筛选和模型表单校验。"""
 
 from django.contrib import admin
+from unfold.admin import ModelAdmin
 
 from .models import Board, Comment, Post
 
 
 @admin.register(Board)
-class BoardAdmin(admin.ModelAdmin):
+class BoardAdmin(ModelAdmin):
     """按名称或网址标识查找板块，创建时间只读。"""
 
     list_display = ('name', 'slug', 'sort_order', 'created_at')
@@ -15,7 +16,7 @@ class BoardAdmin(admin.ModelAdmin):
 
 
 @admin.register(Post)
-class PostAdmin(admin.ModelAdmin):
+class PostAdmin(ModelAdmin):
     """管理员可管理内容和推荐标记，浏览量由后续接口维护。"""
 
     list_display = ('title', 'board', 'author', 'is_pinned', 'is_featured', 'view_count', 'created_at')
@@ -27,7 +28,7 @@ class PostAdmin(admin.ModelAdmin):
 
 
 @admin.register(Comment)
-class CommentAdmin(admin.ModelAdmin):
+class CommentAdmin(ModelAdmin):
     """展示评论关系；已有评论的所属帖子固定，避免破坏回复结构。"""
 
     list_display = ('content', 'post', 'author', 'parent', 'created_at')

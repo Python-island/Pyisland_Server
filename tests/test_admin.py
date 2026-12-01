@@ -1,6 +1,8 @@
 """通过真实 Admin 视图验证管理权限、模型表单和增删改查流程。"""
 
 import pytest
+from django.contrib.auth.models import Group, Permission
+from django.contrib.staticfiles import finders
 from django.urls import reverse
 
 from forum.models import Board, Comment, Post
@@ -96,3 +98,65 @@ def test_admin_rejects_cross_post_reply(admin_client, post, author):
     assert response.status_code == 200
     assert 'parent' in response.context['adminform'].form.errors
     assert not Comment.objects.filter(content='非法回复').exists()
+
+
+@pytest.mark.django_db
+def test_unfold_login_template_and_local_assets(client, settings):
+    """确认主题实际生效，且登录页引用的核心样式、脚本及字体都能被收集。"""
+    # 用受控站点地址验证配置生效，不把本机开发地址写死为部署要求。
+    settings.UNFOLD = {**settings.UNFOLD, 'SITE_URL': 'https://forum.example.test/'}
+    response = client.get(reverse('admin:login'))
+    assert response.status_code == 200
+    assert any(template.name == 'unfold/layouts/skeleton.html' for template in response.templates)
+    html = response.content.decode()
+    assert '欢迎回来' in html and '返回论坛' in html
+    assert 'href="https://forum.example.test/"' in html
+    assert 'Welcome back to' not in html and 'Return to site' not in html
+    for asset in ('unfold/css/styles.css', 'unfold/js/app.js', 'unfold/js/alpine/alpine.js', 'unfold/fonts/inter/styles.css', 'unfold/fonts/material-symbols/styles.css'):
+        assert f'/static/{asset}' in response.content.decode()
+        assert finders.find(asset) is not None
+
+
+def test_unfold_password_change_preserves_hashing(admin_client, author):
+    """替换密码表单后，修改账号密码仍经过 Django 哈希与校验流程。"""
+    # Django UserAdmin 的此路由名称固定为 auth_user_password_change，自定义用户也沿用它。
+    url = reverse('admin:auth_user_password_change', args=[author.pk])
+    assert admin_client.get(url).status_code == 200
+    response = admin_client.post(url, {
+        'password1': 'Unfold-Password2026!', 'password2': 'Unfold-Password2026!',
+        'usable_password': 'true',
+    })
+    assert response.status_code == 302
+    author.refresh_from_db()
+    assert author.check_password('Unfold-Password2026!')
+    assert not author.check_password('测试口令-Test2026!')
+
+
+def test_unfold_group_management_keeps_permissions(admin_client):
+    """用户组页面也应用主题，原有权限关联在新增、编辑与删除中保持有效。"""
+    permission = Permission.objects.get(content_type__app_label='forum', codename='change_post')
+    response = admin_client.post(reverse('admin:auth_group_add'), {
+        'name': '内容编辑', 'permissions': [permission.pk],
+    })
+    assert response.status_code == 302
+    group = Group.objects.get(name='内容编辑')
+    assert list(group.permissions.all()) == [permission]
+    change_url = reverse('admin:auth_group_change', args=[group.pk])
+    assert admin_client.get(change_url).status_code == 200
+    assert admin_client.post(change_url, {'name': '论坛编辑', 'permissions': [permission.pk]}).status_code == 302
+    group.refresh_from_db()
+    assert group.name == '论坛编辑'
+    assert list(group.permissions.all()) == [permission]
+    assert admin_client.post(reverse('admin:auth_group_delete', args=[group.pk]), {'post': 'yes'}).status_code == 302
+    assert not Group.objects.filter(pk=group.pk).exists()
+
+
+def test_unfold_does_not_expand_staff_permissions(client, author, post):
+    """仅有查看帖子的职员依旧不能创建帖子或管理用户、板块与用户组。"""
+    author.is_staff = True
+    author.save()
+    author.user_permissions.add(Permission.objects.get(content_type__app_label='forum', codename='view_post'))
+    client.force_login(author)
+    assert client.get(reverse('admin:forum_post_changelist')).status_code == 200
+    for name in ('forum_post_add', 'forum_board_changelist', 'accounts_user_changelist', 'auth_group_changelist'):
+        assert client.get(reverse(f'admin:{name}')).status_code == 403

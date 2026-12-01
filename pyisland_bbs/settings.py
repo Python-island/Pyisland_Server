@@ -25,9 +25,10 @@ DEBUG = env('DEBUG')
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1', '[::1]'])
 
 
-# 应用注册：先保留 Django 自带后台，再注册接口与本项目的业务模块。
+# Unfold 必须放在原生 Admin 前面，确保模板和静态资源优先使用主题版本。
 
 INSTALLED_APPS = [
+    'unfold',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -39,6 +40,27 @@ INSTALLED_APPS = [
     'accounts.apps.AccountsConfig',
     'forum.apps.ForumConfig',
 ]
+
+# 后台仍使用 Django 的认证与权限，只通过 Unfold 调整界面和表单组件。
+UNFOLD = {
+    'SITE_TITLE': 'Pyisland 管理后台',
+    'SITE_HEADER': 'Pyisland',
+    'SITE_SUBHEADER': '论坛管理',
+    'SITE_SYMBOL': 'forum',
+    # 本地前端在 Vite 端口；生产默认同域根路径，也可通过环境变量指定完整网址。
+    'SITE_URL': env('FRONTEND_URL', default='http://127.0.0.1:5173/' if DEBUG else '/'),
+    # 保留默认的按权限生成菜单逻辑，不用固定导航暴露无权访问的管理项。
+    'SIDEBAR': {'show_search': True},
+    # 使用与论坛品牌接近的绿色；不指定 THEME，让用户自行切换明暗模式。
+    'COLORS': {
+        'primary': {
+            '50': '#f0f7f4', '100': '#e0efe8', '200': '#bddcd0',
+            '300': '#8fc1ad', '400': '#5da28a', '500': '#3b856e',
+            '600': '#236b59', '700': '#1c5647', '800': '#184538',
+            '900': '#15392f', '950': '#0a211b',
+        },
+    },
+}
 
 # 自定义用户必须在首次迁移前确定；所有用户外键都引用这个配置。
 AUTH_USER_MODEL = 'accounts.User'
