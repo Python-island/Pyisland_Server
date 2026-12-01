@@ -110,7 +110,7 @@ npm.cmd run build
 - `accounts/`：自定义用户、用户后台和首次迁移。
 - `forum/`：板块、帖子、评论、管理后台、演示数据命令和迁移。
 - `tests/`：模型、后台及演示数据命令测试。
-- `Pyisland_F/src/`：Vue 页面、Router 和 axios 客户端；Pinia 和 Element Plus 已注册。
+- `Pyisland_F/src/`：Vue 页面、Router 和 axios 客户端；Pinia 和 Arco Design Vue 已注册，Django Admin 保持独立。
 - `.env.example`：本地配置模板。
 - `ROADMAP.md`：经审查修订的分阶段开发计划。
 - `AGENTS.md`：持续遵守的项目协作规则，包括自有代码的中文注释要求。

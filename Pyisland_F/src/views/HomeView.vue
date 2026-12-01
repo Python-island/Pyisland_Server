@@ -70,16 +70,17 @@ onMounted(checkHealth)
     <p class="intro">先让服务连接起来，再一步步加入板块、帖子与评论。</p>
   </section>
 
-  <el-card class="connection-card" shadow="never">
-    <template #header>
+  <a-card class="connection-card">
+    <!-- Arco 卡片通过 title 插槽自定义标题区域。 -->
+    <template #title>
       <div class="card-heading">
         <div>
           <h2>服务连接检查</h2>
           <p class="secondary">通过前端代理，向后端发起真实请求。</p>
         </div>
-        <el-tag :type="errorMessage ? 'danger' : result ? 'success' : 'info'" role="status">
+        <a-tag :color="errorMessage ? 'red' : result ? 'green' : 'gray'" role="status">
           {{ statusLabel }}
-        </el-tag>
+        </a-tag>
       </div>
     </template>
 
@@ -91,14 +92,16 @@ onMounted(checkHealth)
     <!-- 动态检查结果通过无障碍属性通知读屏软件，不必反复刷新整个页面。 -->
     <div aria-live="polite" :aria-busy="loading">
       <p v-if="loading" class="secondary">正在等待后端响应…</p>
-      <el-alert
+      <!-- Arco 提示的详细内容使用默认插槽，标题与正文分别展示。 -->
+      <a-alert
         v-else-if="errorMessage"
         title="暂时无法连接后端"
-        :description="errorMessage"
         type="error"
         show-icon
         :closable="false"
-      />
+      >
+        {{ errorMessage }}
+      </a-alert>
       <template v-else-if="result">
         <pre class="response-data">{{ JSON.stringify(result, null, 2) }}</pre>
         <p class="secondary check-time">最近检查：{{ checkedAt }}</p>
@@ -106,18 +109,19 @@ onMounted(checkHealth)
     </div>
 
     <div class="actions">
-      <el-button type="primary" :loading="loading" @click="checkHealth">重新检查连接</el-button>
-      <el-button :loading="checkingError" @click="checkMissingEndpoint">验证错误提示</el-button>
+      <a-button type="primary" :loading="loading" @click="checkHealth">重新检查连接</a-button>
+      <a-button :loading="checkingError" @click="checkMissingEndpoint">验证错误提示</a-button>
     </div>
-    <el-alert
+    <a-alert
       v-if="errorCheck"
       class="error-check"
-      :title="errorCheck.message"
       :type="errorCheck.type"
       show-icon
       :closable="false"
-    />
-  </el-card>
+    >
+      {{ errorCheck.message }}
+    </a-alert>
+  </a-card>
 
   <p class="next-step">数据模型已建立，下一步接入板块、帖子和评论的只读展示。</p>
 </template>

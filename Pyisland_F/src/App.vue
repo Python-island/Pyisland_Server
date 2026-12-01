@@ -10,7 +10,7 @@ import { RouterLink, RouterView } from 'vue-router'
         <span class="brand-symbol" aria-hidden="true">P</span>
         <span>Pyisland <span class="brand-caption">论坛</span></span>
       </RouterLink>
-      <el-tag type="info" effect="plain">开发阶段 1</el-tag>
+      <a-tag color="gray">开发阶段 1</a-tag>
     </div>
   </header>
   <main class="page-container">

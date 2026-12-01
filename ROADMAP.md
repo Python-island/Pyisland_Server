@@ -24,13 +24,13 @@
 | 路由 | vue-router 4 | Vue 官方路由，唯一选择 |
 | 状态管理 | pinia | Vue 3 官方推荐，替代 Vuex |
 | HTTP 请求 | axios | 拦截器机制方便统一带 token、处理 401 和错误提示 |
-| UI 组件库 | element-plus | 中文文档全、更新活跃、表单/弹窗/分页等论坛组件齐全 |
+| UI 组件库 | @arco-design/web-vue（Arco Design Vue） | 支持 Vue 3，中文文档友好；用于论坛前端，Django Admin 暂时保持原样 |
 | Markdown | markdown-it + dompurify | 帖子用 Markdown 写作，dompurify 防 XSS 注入 |
 | 开发联调 | Vite dev proxy | 前端 /api 代理到 Django，开发期无跨域问题 |
 
 **关于 TypeScript**：第一遍做前后端分离，要同时学 API 设计、鉴权、跨域、联调，先保持 JavaScript 把全链路跑通；等阶段 5 之后对架构熟了，再考虑迁移 TS，不要一上来叠加学习成本。
 
-**明确不做的事**：不引入微服务、不引入 Tailwind/UnoCSS（Element Plus 已够用）、不早期上 Docker/Redis、不用实验依赖。是否成熟不能只凭 0.x 版本号判断，django-environ 等成熟依赖按维护与兼容情况选择。
+**明确不做的事**：不引入微服务、不引入 Tailwind/UnoCSS（现阶段使用 Arco 与少量自有 CSS）、不早期上 Docker/Redis、不用实验依赖。是否成熟不能只凭 0.x 版本号判断，django-environ 等成熟依赖按维护与兼容情况选择。
 
 **版本纪律**：保留现有 Django 6.1 与 Vue 3 项目。安装前核对 Python、Django、DRF、SimpleJWT 的兼容情况；官方支持表未列出某版本时不能直接认定不兼容，应运行实际检查。pyproject.toml 约束升级范围，uv.lock 与 package-lock.json 锁定完整依赖；基础冒烟检查不替代阶段 3 的完整认证测试。
 
@@ -47,9 +47,9 @@
 4. 写一个 `GET /api/health/` 健康检查接口，返回 `{"status": "ok"}`。
 
 **前端**
-1. 安装 vue-router、pinia、axios、element-plus。
+1. 安装 vue-router、pinia、axios、@arco-design/web-vue。
 2. vite.config.js 配置 proxy：`/api` 转发到 `http://127.0.0.1:8000`。
-3. main.js 注册 Pinia、Router、Element Plus。
+3. main.js 注册 Pinia、Router，按需注册 Arco 组件。
 
 **功能解释**：这一步不写任何业务，只验证"前端请求 → 代理 → Django → JSON 返回"这条链路。链路不通时后面所有调试都会混淆问题。git 是你用 AI 改代码的后悔药，每完成一个小步骤就提交一次。
 
@@ -88,7 +88,7 @@
 **前端**
 1. 建路由和页面骨架：首页（板块导航 + 最新帖子列表）、板块页、帖子详情页。
 2. 封装 axios 实例（baseURL 用 /api、统一超时、统一错误弹窗）。
-3. 用 Element Plus 的 Table/List/Card/Pagination 组件渲染数据，做一个共享的顶部导航栏 Layout。
+3. 用 Arco 的 List、Card、Pagination 等组件渲染论坛数据，复用共享顶部导航栏和 Layout。
 
 **功能解释**：后端提供 JSON，前端决定展示。先做公开只读接口，减少写操作带来的权限复杂度，但仍需限制暴露字段并确认写方法返回 405。帖子与评论分别分页，避免之后修改接口契约。
 
@@ -108,7 +108,7 @@
 **前端**
 1. 建 Pinia 的 auth store，提供 login/logout/register action。本地教学原型可先采用 localStorage 持久化，但明确其可被页面脚本读取，存在 XSS 盗取令牌风险。上线前评估 refresh 存入 HttpOnly/Secure Cookie 的方案；采用 Cookie 时同步设计 CSRF 防护、SameSite 与刷新接口，不应只修改存储位置。
 2. axios 为本站 API 加 Authorization: Bearer <token>；401 时同一时刻只进行一次刷新，其余请求等待结果；每个请求最多重试一次，登录/刷新请求不触发递归刷新；刷新成功保存新 access 和 refresh，失败统一清理状态并跳登录。
-3. 写登录页、注册页（Element Plus 表单 + 前端校验）；加 vue-router 路由守卫：未登录访问写操作页面时跳转登录并记录回跳地址。
+3. 写登录页、注册页（Arco Form + 前端校验）；加 vue-router 路由守卫：未登录访问写操作页面时跳转登录并记录回跳地址。
 4. 导航栏根据登录状态切换"登录/注册"和"头像/退出"。
 
 **功能解释**：JWT 可用于前后端分离，但不是唯一方案；使用黑名单后，后端仍维护令牌记录。**前端隐藏按钮只是体验，真正的安全靠后端权限类**。删除本地 token 不代表服务端令牌已失效，退出必须按约定完成撤销与本地清理。
@@ -193,7 +193,7 @@
 
 - 已初始化 Git，补充根目录 .gitignore、.env.example 与 README；本机 .env 使用随机生成的密钥，不提交版本库。
 - Django 保持 6.1.3，安装并锁定 DRF 3.18.3、SimpleJWT 5.5.1、django-cors-headers 4.9.0、django-environ 0.14.0 和 Pillow 12.3.0。
-- Vue Router、Pinia、axios 与 Element Plus 已安装；首页提供健康检查、重试和错误提示验证，Vite 固定 5173 并代理 /api 至 8000。
+- 当时安装 Vue Router、Pinia、axios 与 Element Plus；组件库后按用户决定切换为 Arco，见后续调整记录。首页提供健康检查、重试和错误提示验证，Vite 固定 5173 并代理 /api 至 8000。
 - 验收通过：Django check；直接访问及代理访问 health 返回 200/ok；错误接口返回 404；健康接口拒绝 POST；CORS 白名单放行与拒绝；不访问数据库的 JWT 签发与签名验证；前端生产构建。
 - 浏览器验收通过：连接正常、中文 404 提示、后端停止时显示失败、重启后可重试恢复、未知页面提示，以及 390px 窄屏无横向溢出。
 - 阶段 0 验收时未执行 migrate，SQLite 中没有表。完整注册、登录、刷新、退出与停用用户测试仍在阶段 3；当前 JWT 基础检查不代表这些功能已经完成。
@@ -209,3 +209,11 @@
 - 已给原有后端配置、入口、接口，以及前端路由、请求封装、组件、样式和配置补充中文注释；新模型、迁移、管理命令和测试同样使用中文注释，约定已写入 AGENTS.md。
 - 验收通过：40 项 pytest 测试（包含四类模型后台表单的增删改查）、Django 系统检查、无待生成迁移、迁移全部应用、前端构建；实际数据库中的关联、健康接口和后台登录页检查通过。
 - 下一步是阶段 2：板块、帖子、评论的分页只读接口与前端真实数据展示。
+
+### 2026-12-01：前端组件库切换为 Arco
+
+- 按用户决定统一使用 Arco Design Vue 2.59.0，移除 Element Plus 依赖，更新 package-lock.json。
+- 将现有按钮、卡片、标签、提示组件替换为 Arco，按需注册；同步调整标题和提示插槽、主题色与窄屏样式，保留中文注释。
+- 仅调整 Vue 论坛前端；Django Admin、数据模型、管理接口和数据库未改动。后续页面按 Arco 组件编写。
+- 生产构建通过；浏览器验证真实健康检查、404 提示、模拟请求失败的错误详情及重试恢复；390px 窄屏无横向溢出，并完成页面预览检查。
+- 已重启原前端服务并重建依赖缓存，解决切换组件库后的旧预构建文件 504。下一步仍为阶段 2。
