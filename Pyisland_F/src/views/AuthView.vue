@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
 import { useAuthStore } from '../stores/auth'
 import { safeReturnPath } from '../auth/redirect'
+import CommunityArtwork from '../components/CommunityArtwork.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -70,6 +71,7 @@ if (!registering.value && typeof route.query.username === 'string') fields.usern
       <h1>{{ registering ? '从这里，加入讨论。' : '欢迎回到 Pyisland。' }}</h1>
       <p class="intro">分享学习中的发现，听见不同的想法。<br>和社区一起，把问题聊明白。</p>
       <RouterLink class="home-link" to="/">← 先逛逛社区</RouterLink>
+      <CommunityArtwork />
     </div>
     <a-card class="auth-card" :bordered="true">
       <h2>{{ registering ? '创建账号' : '登录账号' }}</h2>

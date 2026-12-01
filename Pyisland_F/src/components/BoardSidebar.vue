@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { getBoards } from '../api/forum'
 import { useAsyncResource } from '../composables/useAsyncResource'
 import { readPage } from '../utils/display'
+import { IconApps, IconBook, IconCompass } from '@arco-design/web-vue/es/icon'
 
 const route = useRoute()
 const router = useRouter()
@@ -27,7 +28,7 @@ function changePage(nextPage) {
   <aside class="board-sidebar" aria-label="社区板块">
     <a-card class="sidebar-card" title="社区板块">
       <RouterLink class="board-link all-posts" :class="{ selected: route.name === 'home' }" :to="boardTarget()">
-        <span>全部讨论</span><span class="board-link-symbol" aria-hidden="true">#</span>
+        <span class="board-label"><IconCompass aria-hidden="true" />全部讨论</span>
       </RouterLink>
       <div v-if="loading" class="sidebar-loading"><a-spin :loading="true" tip="加载板块" /></div>
       <div v-else-if="error" class="inline-error" role="alert">
@@ -42,13 +43,13 @@ function changePage(nextPage) {
             class="board-link" :class="{ selected: route.params.slug === board.slug }"
             :aria-current="route.params.slug === board.slug ? 'page' : undefined"
           >
-            <span>{{ board.name }}</span><span class="board-count">{{ board.post_count }}</span>
+            <span class="board-label"><IconApps aria-hidden="true" /><span>{{ board.name }}</span></span><span class="board-count">{{ board.post_count }}</span>
           </RouterLink>
         </nav>
         <a-empty v-else description="还没有板块" />
         <a-pagination v-if="data.count > 20" :total="data.count" :current="page" :page-size="20" simple size="small" @change="changePage" />
       </template>
     </a-card>
-    <div class="community-note"><h2>每一种发现，都值得交流。</h2><p>分享学习中的收获，也欢迎提出你的疑问。友善表达，尊重彼此。</p></div>
+    <div class="community-note"><span class="community-note-icon" aria-hidden="true"><IconBook /></span><h2>一起交流，共同成长</h2><p>分享学习中的收获，也欢迎提出你的疑问。友善表达，尊重彼此。</p></div>
   </aside>
 </template>

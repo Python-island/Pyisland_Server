@@ -6,6 +6,7 @@ import PostList from '../components/PostList.vue'
 import { getBoard, getPosts } from '../api/forum'
 import { useAsyncResource } from '../composables/useAsyncResource'
 import { readPage } from '../utils/display'
+import CommunityArtwork from '../components/CommunityArtwork.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -30,9 +31,13 @@ function changePage(nextPage) {
 
 <template>
   <section class="forum-welcome">
-    <p class="eyebrow">交流 · 分享 · 发现</p>
-    <h1>让每一点发现，都有回应。</h1>
-    <p class="intro">找到感兴趣的话题，和大家一起聊聊新的想法。</p>
+    <div class="forum-welcome-copy">
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>PYISLAND COMMUNITY</p>
+      <h1>让每一点<span>发现</span>，都有回应。</h1>
+      <p class="intro">找到感兴趣的话题，和大家一起聊聊新的想法。</p>
+      <div class="welcome-topics" aria-label="社区理念"><span>交流</span><span>分享</span><span>共同成长</span></div>
+    </div>
+    <CommunityArtwork />
   </section>
   <div class="forum-grid">
     <BoardSidebar />

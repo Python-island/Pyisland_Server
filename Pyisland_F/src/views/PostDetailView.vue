@@ -35,7 +35,7 @@ function changePage(nextPage) {
       </a-breadcrumb>
       <a-card class="content-card post-card">
         <article>
-          <div v-if="post.is_pinned || post.is_featured" class="post-flags"><a-tag v-if="post.is_pinned" color="green">置顶</a-tag><a-tag v-if="post.is_featured" color="orange">精选</a-tag></div>
+          <div v-if="post.is_pinned || post.is_featured" class="post-flags"><a-tag v-if="post.is_pinned" color="arcoblue">置顶</a-tag><a-tag v-if="post.is_featured" color="orange">精选</a-tag></div>
           <h1 class="post-title">{{ post.title }}</h1>
           <div class="post-meta detail-meta"><a-avatar :size="32" class="author-avatar" aria-hidden="true">{{ post.author.username.slice(0, 1).toUpperCase() }}</a-avatar><span>{{ post.author.username }}</span><time :datetime="post.created_at">{{ formatDate(post.created_at) }}</time><span>{{ post.view_count }} 次浏览</span></div>
           <!-- 先用插值按纯文本展示，自动转义 HTML；Markdown 消毒渲染在阶段 5 实现。 -->

@@ -1,6 +1,7 @@
 <script setup>
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
+import { IconCompass } from '@arco-design/web-vue/es/icon'
 import { useAuthStore } from './stores/auth'
 
 const auth = useAuthStore()
@@ -22,7 +23,7 @@ async function logout() {
         <span>Pyisland <span class="brand-caption">论坛</span></span>
       </RouterLink>
       <nav class="header-nav" aria-label="主导航">
-        <RouterLink class="nav-home" to="/">社区首页</RouterLink>
+        <RouterLink class="nav-home" to="/" :class="{ 'nav-active': ['home', 'board', 'post'].includes($route.name) }"><IconCompass aria-hidden="true" />社区首页</RouterLink>
         <template v-if="auth.isLoggedIn">
           <RouterLink class="nav-account" to="/account">
             <a-avatar :size="28" class="author-avatar">{{ auth.user.username.slice(0, 1).toUpperCase() }}</a-avatar>
