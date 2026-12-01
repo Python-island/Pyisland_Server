@@ -1,4 +1,4 @@
-# Python and local tools
+# Python 虚拟环境、缓存及测试输出
 .venv/
 __pycache__/
 *.py[cod]
@@ -7,7 +7,7 @@ __pycache__/
 htmlcov/
 .cache/
 
-# Local configuration and runtime data
+# 本机配置、数据库、上传文件和运行日志
 .env
 .env.*
 !.env.example
@@ -17,11 +17,11 @@ media/
 staticfiles/
 *.log
 
-# Frontend build output
+# 前端依赖和构建产物
 node_modules/
 dist/
 
-# Editors and OS files
+# 编辑器、操作系统和工具临时文件
 .idea/
 .vscode/
 !.vscode/extensions.json

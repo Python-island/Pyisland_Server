@@ -1,4 +1,4 @@
-# Logs
+# 开发工具产生的日志
 logs
 *.log
 npm-debug.log*
@@ -12,7 +12,7 @@ dist
 dist-ssr
 *.local
 
-# Editor directories and files
+# 编辑器配置与操作系统临时文件
 .vscode/*
 !.vscode/extensions.json
 .idea

@@ -1,0 +1,117 @@
+"""论坛核心模型；关系校验由 Admin 表单或显式 full_clean() 执行。"""
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxLengthValidator
+from django.db import models
+
+
+class Board(models.Model):
+    """板块用于组织帖子，排序值越小越靠前。"""
+
+    name = models.CharField('名称', max_length=50, unique=True)
+    slug = models.SlugField('网址标识', max_length=80, unique=True, help_text='使用英文字母、数字、短横线或下划线。')
+    description = models.TextField('简介', blank=True, max_length=500, validators=[MaxLengthValidator(500)])
+    sort_order = models.PositiveIntegerField('排序', default=0)
+    created_at = models.DateTimeField('创建时间', auto_now_add=True)
+
+    class Meta:
+        verbose_name = '板块'
+        verbose_name_plural = '板块'
+        # 主键作为次级排序键，避免相同排序值导致分页顺序不稳定。
+        ordering = ('sort_order', 'id')
+
+    def __str__(self):
+        """在后台外键选择框中显示板块名称。"""
+        return self.name
+
+
+class Post(models.Model):
+    """帖子只存储 Markdown 原文，渲染与消毒在后续展示阶段完成。"""
+
+    title = models.CharField('标题', max_length=200)
+    content = models.TextField('正文', max_length=100_000, validators=[MaxLengthValidator(100_000)])
+    # PROTECT 防止删除板块或用户时连带清空讨论；停用用户使用 is_active。
+    board = models.ForeignKey(Board, on_delete=models.PROTECT, related_name='posts', verbose_name='所属板块')
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='posts', verbose_name='作者')
+    view_count = models.PositiveBigIntegerField('浏览量', default=0, editable=False)
+    is_pinned = models.BooleanField('置顶', default=False)
+    is_featured = models.BooleanField('加精', default=False)
+    created_at = models.DateTimeField('创建时间', auto_now_add=True)
+    updated_at = models.DateTimeField('更新时间', auto_now=True)
+
+    class Meta:
+        verbose_name = '帖子'
+        verbose_name_plural = '帖子'
+        ordering = ('-is_pinned', '-created_at', '-id')
+        indexes = [models.Index(fields=('board', '-created_at', '-id'), name='post_board_created_idx')]
+
+    def __str__(self):
+        """显示帖子标题，便于后台识别关联记录。"""
+        return self.title
+
+    def clean(self):
+        """拒绝只包含空白的标题和正文。"""
+        super().clean()
+        errors = {}
+        if not (self.title or '').strip():
+            errors['title'] = '标题不能为空或只包含空白。'
+        if not (self.content or '').strip():
+            errors['content'] = '正文不能为空或只包含空白。'
+        if errors:
+            raise ValidationError(errors)
+
+
+class Comment(models.Model):
+    """评论预留两级回复关系，前台楼中楼在后续阶段开放。"""
+
+    content = models.TextField('正文', max_length=10_000, validators=[MaxLengthValidator(10_000)])
+    # 帖子删除后评论失去语境，因此随帖子级联删除；作者则受到保护。
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='comments', verbose_name='所属帖子')
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='comments', verbose_name='作者')
+    # 删除父评论只解除回复关系，保留其他用户已经发表的回复。
+    parent = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='replies', verbose_name='回复的评论')
+    created_at = models.DateTimeField('创建时间', auto_now_add=True)
+
+    class Meta:
+        verbose_name = '评论'
+        verbose_name_plural = '评论'
+        ordering = ('created_at', 'id')
+        indexes = [models.Index(fields=('post', 'created_at', 'id'), name='comment_post_created_idx')]
+        constraints = [
+            # 自引用也在数据库层拦截；跨帖子和层级限制需要业务校验。
+            models.CheckConstraint(condition=~models.Q(id=models.F('parent_id')), name='comment_parent_not_self'),
+        ]
+
+    def __str__(self):
+        """只取正文摘要，避免后台下拉列表过长。"""
+        return self.content[:40]
+
+    def clean(self):
+        """保证回复不跨帖子、不形成循环，也不超过两级。"""
+        super().clean()
+        errors = {}
+        if not (self.content or '').strip():
+            errors['content'] = '评论不能为空或只包含空白。'
+
+        if self.pk:
+            original_post_id = type(self).objects.filter(pk=self.pk).values_list('post_id', flat=True).first()
+            if original_post_id is not None and original_post_id != self.post_id:
+                errors['post'] = '已发布的评论不能移动到其他帖子。'
+
+        if self.parent_id:
+            if self.pk == self.parent_id:
+                errors['parent'] = '评论不能回复自己。'
+            else:
+                # 无效外键由字段校验报告，这里不直接访问 self.parent，避免抛出 DoesNotExist。
+                parent = type(self).objects.filter(pk=self.parent_id).only('post_id', 'parent_id').first()
+                if parent is not None:
+                    if parent.post_id != self.post_id:
+                        errors['parent'] = '只能回复同一帖子下的评论。'
+                    elif parent.parent_id is not None:
+                        errors['parent'] = '回复最多支持两级，请回复顶级评论。'
+                if self.pk and self.replies.exists():
+                    errors['parent'] = '已有回复的顶级评论不能改为其他评论的回复。'
+
+        if errors:
+            raise ValidationError(errors)

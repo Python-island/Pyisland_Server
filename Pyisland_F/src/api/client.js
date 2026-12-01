@@ -1,5 +1,6 @@
 import axios from 'axios'
 
+// 统一接口前缀和超时；开发期由 Vite 代理，生产期由 Nginx 代理。
 const api = axios.create({
   baseURL: '/api/',
   timeout: 10000,
@@ -9,6 +10,7 @@ const api = axios.create({
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    // 把网络故障和 HTTP 错误转换成可读提示，页面仍可按状态码做针对性处理。
     const status = error.response?.status
     if (error.code === 'ECONNABORTED') {
       error.message = '请求超时，请稍后重试。'
@@ -24,7 +26,7 @@ api.interceptors.response.use(
           ? error.response.data.detail
           : `请求失败（${status}），请检查输入后重试。`
     }
-    // Preserve response.data so forms can display field errors in later stages.
+    // 保留原始 response.data，后续登录、发帖表单需要逐字段回显校验错误。
     return Promise.reject(error)
   },
 )

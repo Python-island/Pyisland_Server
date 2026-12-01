@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import api from '../api/client'
 
+// 将连接检查和错误提示检查的状态分开，避免两类操作互相覆盖。
 const loading = ref(false)
 const result = ref(null)
 const errorMessage = ref('')
@@ -10,18 +11,21 @@ const checkingError = ref(false)
 const errorCheck = ref(null)
 
 const statusLabel = computed(() => {
+  // 请求中优先显示等待状态，再根据错误或结果决定最终文案。
   if (loading.value) return '正在连接'
   if (errorMessage.value) return '连接失败'
   return result.value ? '连接正常' : '等待检查'
 })
 
 async function checkHealth() {
+  // 每次请求先清除旧结果，避免后端断开后仍显示上次成功的内容。
   loading.value = true
   result.value = null
   errorMessage.value = ''
   checkedAt.value = ''
   try {
     const { data } = await api.get('health/')
+    // HTTP 200 不一定代表接口数据正确，还需要验证约定的 JSON 字段。
     if (data?.status !== 'ok') {
       throw new Error('服务返回了非预期的数据，请检查健康检查接口。')
     }
@@ -30,11 +34,13 @@ async function checkHealth() {
   } catch (error) {
     errorMessage.value = error.message
   } finally {
+    // 无论成功、报错还是超时，都要恢复按钮可点击状态。
     loading.value = false
   }
 }
 
 async function checkMissingEndpoint() {
+  // 故意访问不存在的接口；只有收到真实 404 才算错误提示验证通过。
   checkingError.value = true
   errorCheck.value = null
   try {
@@ -53,6 +59,7 @@ async function checkMissingEndpoint() {
   }
 }
 
+// 页面首次显示时自动检查，用户也可以通过按钮重新请求。
 onMounted(checkHealth)
 </script>
 
@@ -81,6 +88,7 @@ onMounted(checkHealth)
       <code>/api/health/</code>
     </div>
 
+    <!-- 动态检查结果通过无障碍属性通知读屏软件，不必反复刷新整个页面。 -->
     <div aria-live="polite" :aria-busy="loading">
       <p v-if="loading" class="secondary">正在等待后端响应…</p>
       <el-alert
@@ -111,5 +119,5 @@ onMounted(checkHealth)
     />
   </el-card>
 
-  <p class="next-step">下一步：建立用户、板块、帖子和评论的数据模型。</p>
+  <p class="next-step">数据模型已建立，下一步接入板块、帖子和评论的只读展示。</p>
 </template>

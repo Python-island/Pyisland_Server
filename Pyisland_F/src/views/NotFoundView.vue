@@ -1,4 +1,5 @@
 <template>
+  <!-- 前端页面不存在时提供返回入口，与后端 API 的 404 提示区分。 -->
   <section class="welcome">
     <p class="eyebrow">404</p>
     <h1>这个页面不存在。</h1>
