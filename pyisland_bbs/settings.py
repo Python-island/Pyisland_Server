@@ -98,6 +98,9 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticatedOrReadOnly',
     ],
+    # 板块、帖子、评论均返回 count/next/previous/results，不无限返回整表。
+    'DEFAULT_PAGINATION_CLASS': 'forum.pagination.ForumPagination',
+    'PAGE_SIZE': 10,
 }
 
 

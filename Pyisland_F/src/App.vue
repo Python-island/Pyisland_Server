@@ -10,12 +10,12 @@ import { RouterLink, RouterView } from 'vue-router'
         <span class="brand-symbol" aria-hidden="true">P</span>
         <span>Pyisland <span class="brand-caption">论坛</span></span>
       </RouterLink>
-      <a-tag color="gray">开发阶段 1</a-tag>
+      <nav class="header-nav" aria-label="主导航"><RouterLink to="/">社区首页</RouterLink></nav>
     </div>
   </header>
   <main class="page-container">
     <!-- 后续的板块、帖子详情等页面复用同一个导航和页脚。 -->
     <RouterView />
   </main>
-  <footer class="site-footer">Pyisland BBS · Django + Vue 3</footer>
+  <footer class="site-footer"><span>Pyisland · 分享知识，连接彼此</span><RouterLink :to="{ name: 'status' }">服务状态</RouterLink></footer>
 </template>

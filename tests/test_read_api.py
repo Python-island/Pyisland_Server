@@ -1,0 +1,153 @@
+"""公开只读 API 的行为测试：分页、隐私、筛选、写方法限制与查询数量。"""
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from forum.models import Board, Comment, Post
+
+
+def test_board_list_and_detail(client, post):
+    """板块按 slug 查详情，并返回真实帖子数量与统一分页结构。"""
+    response = client.get('/api/boards/')
+    assert response.status_code == 200
+    page = response.json()
+    assert set(page) == {'count', 'next', 'previous', 'results'}
+    assert page['count'] == 1
+    board = page['results'][0]
+    assert board['slug'] == post.board.slug and board['post_count'] == 1
+    assert client.get(reverse('board-detail', kwargs={'slug': post.board.slug})).json() == board
+
+
+def test_post_list_hides_body_and_private_user_fields(client, post, author):
+    """列表不返回全文，公开作者对象绝不包含邮箱、密码及管理员标记。"""
+    author.email = 'private@example.com'
+    author.is_staff = True
+    author.save()
+    response = client.get('/api/posts/')
+    assert response.status_code == 200
+    item = response.json()['results'][0]
+    assert 'content' not in item and 'comments' not in item
+    assert set(item['author']) == {'id', 'username'}
+    assert item['author']['id'] == author.pk
+    assert item['board'] == {'id': post.board_id, 'name': post.board.name, 'slug': post.board.slug}
+    assert author.email not in response.content.decode()
+
+
+def test_post_detail_returns_body_without_embedding_comments(client, post, author):
+    """详情返回原文和评论总数，但不会一次性附带所有评论，也不增加浏览量。"""
+    Comment.objects.create(post=post, author=author, content='真实评论')
+    response = client.get(f'/api/posts/{post.pk}/')
+    assert response.status_code == 200
+    data = response.json()
+    assert data['content'] == post.content
+    assert data['comment_count'] == 1 and 'comments' not in data
+    post.refresh_from_db()
+    assert post.view_count == 0
+
+
+def test_filter_posts_by_board_slug(client, post, author):
+    """其他板块的帖子不会混入筛选结果，未知板块筛选返回空集。"""
+    other = Board.objects.create(name='其他板块', slug='other')
+    Post.objects.create(board=other, author=author, title='其他板块的内容', content='正文')
+    result = client.get('/api/posts/', {'board': post.board.slug}).json()
+    assert result['count'] == 1
+    assert result['results'][0]['id'] == post.pk
+    assert client.get('/api/posts/', {'board': 'missing'}).json()['count'] == 0
+    assert client.get('/api/posts/', {'board': 'not a slug'}).status_code == 400
+
+
+def test_stable_post_pagination_with_pinned_items(client, author, board):
+    """置顶优先，同一时间的帖子按 id 倒序，两页不会重复或漏项。"""
+    posts = [Post.objects.create(board=board, author=author, title=f'讨论 {i}', content='正文') for i in range(12)]
+    Post.objects.filter(board=board).update(created_at=timezone.now())
+    Post.objects.filter(pk=posts[0].pk).update(is_pinned=True)
+    first = client.get('/api/posts/').json()
+    second = client.get('/api/posts/', {'page': 2}).json()
+    ids = [item['id'] for item in first['results'] + second['results']]
+    assert first['count'] == second['count'] == 12
+    assert len(first['results']) == 10 and len(second['results']) == 2
+    assert first['previous'] is None and first['next']
+    assert second['next'] is None and second['previous']
+    assert ids == [posts[0].pk, *[post.pk for post in reversed(posts[1:])]]
+
+
+def test_board_pagination_with_tied_sort_values(client, db):
+    """相同排序值的板块按主键排序，支持独立翻页。"""
+    boards = [Board.objects.create(name=f'板块 {i}', slug=f'board-{i}') for i in range(12)]
+    first = client.get('/api/boards/').json()
+    second = client.get('/api/boards/', {'page': 2}).json()
+    assert [item['id'] for item in first['results'] + second['results']] == [board.pk for board in boards]
+
+
+def test_page_size_is_capped(client, author, board):
+    """客户端不能通过超大页长一次性读取整张表。"""
+    Post.objects.bulk_create([Post(board=board, author=author, title=f'帖子 {i}', content='正文') for i in range(55)])
+    result = client.get('/api/posts/', {'page_size': 10000}).json()
+    assert result['count'] == 55 and len(result['results']) == 50
+
+
+def test_comments_are_paginated_and_do_not_cross_posts(client, post, author):
+    """评论有独立分页，只返回当前帖子数据，作者对象同样遵守隐私白名单。"""
+    comments = [Comment.objects.create(post=post, author=author, content=f'评论 {i}') for i in range(12)]
+    other = Post.objects.create(board=post.board, author=author, title='另一帖', content='正文')
+    Comment.objects.create(post=other, author=author, content='另一帖的私有上下文')
+    first = client.get(f'/api/posts/{post.pk}/comments/').json()
+    second = client.get(f'/api/posts/{post.pk}/comments/', {'page': 2}).json()
+    rows = first['results'] + second['results']
+    assert first['count'] == second['count'] == 12
+    assert [item['id'] for item in rows] == [comment.pk for comment in comments]
+    assert all(set(item['author']) == {'id', 'username'} for item in rows)
+    assert all(item['parent_id'] is None for item in rows)
+
+
+@pytest.mark.parametrize('path', ['/api/boards/missing/', '/api/posts/999999/', '/api/posts/999999/comments/'])
+def test_missing_resources_return_404(client, db, path):
+    """不存在的帖子不能伪装成空评论列表。"""
+    assert client.get(path).status_code == 404
+
+
+@pytest.mark.parametrize('page', ['0', '-1', 'no', '99999'])
+def test_invalid_pages_return_404(client, post, page):
+    """无效或超出范围的页码明确返回 404，交由页面提供返回第一页的入口。"""
+    assert client.get('/api/posts/', {'page': page}).status_code == 404
+
+
+def test_empty_board_and_post_comments(client, board, post):
+    """空列表与不存在资源不同：仍返回合法的分页对象。"""
+    empty = Board.objects.create(name='空板块', slug='empty')
+    assert client.get('/api/posts/', {'board': empty.slug}).json() == {'count': 0, 'next': None, 'previous': None, 'results': []}
+    assert client.get(f'/api/posts/{post.pk}/comments/').json()['results'] == []
+
+
+@pytest.mark.parametrize('role', ['anonymous', 'author', 'admin'])
+@pytest.mark.parametrize('method,target', [('post', 'boards'), ('patch', 'board'), ('post', 'posts'), ('put', 'post'), ('delete', 'post'), ('post', 'comments')])
+def test_read_api_rejects_writes_for_every_role(client, post, author, admin_user, role, method, target):
+    """绕过前端也无法写入；连管理员都必须继续通过 Admin 管理。"""
+    if role != 'anonymous':
+        client.force_login(author if role == 'author' else admin_user)
+    paths = {
+        'boards': '/api/boards/', 'board': f'/api/boards/{post.board.slug}/',
+        'posts': '/api/posts/', 'post': f'/api/posts/{post.pk}/',
+        'comments': f'/api/posts/{post.pk}/comments/',
+    }
+    response = client.generic(method.upper(), paths[target], data='{}', content_type='application/json')
+    assert response.status_code == 405
+    assert Post.objects.filter(pk=post.pk).exists()
+
+
+def test_post_list_does_not_query_related_data_per_row(client, post, author, django_assert_num_queries):
+    """多条帖子仍只需要计数和列表两次查询。"""
+    Post.objects.bulk_create([Post(board=post.board, author=author, title=f'更多讨论 {i}', content='正文') for i in range(8)])
+    with django_assert_num_queries(2):
+        response = client.get('/api/posts/')
+    assert len(response.json()['results']) == 9
+
+
+def test_comment_list_does_not_query_authors_per_row(client, post, author, django_assert_num_queries):
+    """帖子校验、评论总数和评论列表共三次查询，不随评论条数增加。"""
+    for i in range(8):
+        Comment.objects.create(post=post, author=author, content=f'评论 {i}')
+    with django_assert_num_queries(3):
+        response = client.get(f'/api/posts/{post.pk}/comments/')
+    assert len(response.json()['results']) == 8

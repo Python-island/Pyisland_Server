@@ -64,10 +64,11 @@ onMounted(checkHealth)
 </script>
 
 <template>
+  <div class="status-container">
   <section class="welcome">
-    <p class="eyebrow">欢迎来到 Pyisland</p>
-    <h1>论坛，从这里开始。</h1>
-    <p class="intro">先让服务连接起来，再一步步加入板块、帖子与评论。</p>
+    <p class="eyebrow">服务状态</p>
+    <h1>检查论坛连接</h1>
+    <p class="intro">确认当前页面能通过代理访问后端服务。</p>
   </section>
 
   <a-card class="connection-card">
@@ -123,5 +124,6 @@ onMounted(checkHealth)
     </a-alert>
   </a-card>
 
-  <p class="next-step">数据模型已建立，下一步接入板块、帖子和评论的只读展示。</p>
+  <p class="next-step"><RouterLink to="/">返回社区首页</RouterLink></p>
+  </div>
 </template>

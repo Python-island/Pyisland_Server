@@ -1,0 +1,12 @@
+"""论坛 API 路由；写操作仍只在 Django Admin 内提供。"""
+
+from rest_framework.routers import DefaultRouter
+
+from .views import BoardViewSet, PostViewSet
+
+router = DefaultRouter()
+router.register('boards', BoardViewSet, basename='board')
+# get_queryset 动态构建查询，因此显式提供 basename 以生成稳定的路由名称。
+router.register('posts', PostViewSet, basename='post')
+
+urlpatterns = router.urls
