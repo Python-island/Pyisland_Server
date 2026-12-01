@@ -3,6 +3,7 @@
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from forum.models import Board, Comment, Post
 
@@ -125,7 +126,8 @@ def test_empty_board_and_post_comments(client, board, post):
 def test_read_api_rejects_writes_for_every_role(client, post, author, admin_user, role, method, target):
     """绕过前端也无法写入；连管理员都必须继续通过 Admin 管理。"""
     if role != 'anonymous':
-        client.force_login(author if role == 'author' else admin_user)
+        token = RefreshToken.for_user(author if role == 'author' else admin_user)
+        client.defaults['HTTP_AUTHORIZATION'] = f'Bearer {token.access_token}'
     paths = {
         'boards': '/api/boards/', 'board': f'/api/boards/{post.board.slug}/',
         'posts': '/api/posts/', 'post': f'/api/posts/{post.pk}/',

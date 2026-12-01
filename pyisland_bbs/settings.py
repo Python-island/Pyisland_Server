@@ -5,6 +5,7 @@
 """
 
 from pathlib import Path
+from datetime import timedelta
 
 import environ
 
@@ -36,6 +37,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
     'accounts.apps.AccountsConfig',
     'forum.apps.ForumConfig',
@@ -115,14 +117,33 @@ if DATABASES['default']['ENGINE'] == 'django.db.backends.sqlite3':
 CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[])
 CORS_URLS_REGEX = r'^/api/.*$'
 
-# 默认允许公开读取，写操作必须登录；健康接口会显式声明公开访问。
+# API 只使用 JWT；后台继续使用 Django 会话。公开阅读视图显式声明 AllowAny。
 REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ],
     'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.IsAuthenticatedOrReadOnly',
+        'rest_framework.permissions.IsAuthenticated',
     ],
     # 板块、帖子、评论均返回 count/next/previous/results，不无限返回整表。
     'DEFAULT_PAGINATION_CLASS': 'forum.pagination.ForumPagination',
     'PAGE_SIZE': 10,
+    'DEFAULT_THROTTLE_RATES': {
+        'login': '5/minute', 'register': '3/hour',
+        'refresh': '30/minute', 'logout': '30/minute',
+    },
+    # 当前直连部署不信任来访者提供的 X-Forwarded-For；部署代理时再明确可信链路。
+    'NUM_PROXIES': 0,
+}
+
+# refresh 轮换后旧值立即进入黑名单；退出撤销 refresh，access 最长存活五分钟。
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=5),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
+    'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': True,
+    # 密码变更同时使旧令牌失效；自定义刷新序列化器也执行这项检查。
+    'CHECK_REVOKE_TOKEN': True,
 }
 
 

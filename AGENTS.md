@@ -6,3 +6,4 @@
 - 按 ROADMAP.md 分阶段实施，每个阶段验证完成后建立独立的 Git 提交，不提前跨阶段实现业务接口。
 - 涉及模型、权限、写操作时添加相应行为测试。Comment.clean 的业务校验不会由 ORM 的 save 自动执行，后续写接口必须显式复用这些校验；不要通过 bulk_create/update 绕过评论关系校验。
 - 数据库和迁移文件不要随意删除。自定义 User 已在 accounts 的首次迁移中定义，后续用户关系始终使用 settings.AUTH_USER_MODEL 或 get_user_model()。
+- 论坛 API 使用 JWT，公开阅读视图显式声明 AllowAny；Admin 保留 Django 会话。前端新接口复用 api/client 和 auth store，避免另写互不协调的令牌刷新逻辑。

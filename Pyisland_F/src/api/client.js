@@ -1,5 +1,7 @@
 import axios from 'axios'
 import { Message } from '@arco-design/web-vue'
+import { tokenSession } from '../auth/session'
+import { installAuthTransport } from '../auth/transport'
 
 // 统一接口前缀和超时；开发期由 Vite 代理，生产期由 Nginx 代理。
 const api = axios.create({
@@ -7,6 +9,15 @@ const api = axios.create({
   timeout: 10000,
   headers: { Accept: 'application/json' },
 })
+
+// 独立刷新实例杜绝递归；跳转由 main 注入，避免客户端和 Router 互相引用。
+const refreshApi = axios.create({ baseURL: '/api/', timeout: 10000 })
+let handleExpired = () => {}
+export const authTransport = installAuthTransport(api, refreshApi, tokenSession, {
+  origin: window.location.origin,
+  onExpired: () => handleExpired(),
+})
+export function setAuthExpiredHandler(handler) { handleExpired = handler }
 
 api.interceptors.response.use(
   (response) => response,
@@ -30,7 +41,9 @@ api.interceptors.response.use(
           : `请求失败（${status}），请检查输入后重试。`
     }
     // 多个请求同时失败时复用同一条消息；预期的 400/404 由页面就地解释。
-    if (status !== 400 && status !== 404) Message.error({ id: 'api-error', content: error.message })
+    if (!error.config?.quiet && status !== 400 && status !== 404 && status !== 401) {
+      Message.error({ id: 'api-error', content: error.message })
+    }
     // 保留原始 response.data，后续登录、发帖表单需要逐字段回显校验错误。
     return Promise.reject(error)
   },

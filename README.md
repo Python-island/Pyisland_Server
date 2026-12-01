@@ -1,6 +1,6 @@
 # Pyisland BBS
 
-Django 6.1 + Vue 3 + Arco Design Vue 论坛项目，使用 uv 管理后端、npm 管理前端。目前完成阶段 2：核心模型、Django Admin、公开分页只读接口，以及真实板块、帖子和评论的前端展示。
+Django 6.1 + Vue 3 + Arco Design Vue 论坛项目，使用 uv 管理后端、npm 管理前端。目前完成阶段 3：核心模型、Unfold 管理后台、公开分页阅读，以及注册、JWT 登录、刷新、退出和本人资料页。
 
 ## 环境
 
@@ -86,7 +86,39 @@ Unfold 在 INSTALLED_APPS 中位于 django.contrib.admin 前，业务管理类�
 
 前端路由为 `/`、`/boards/{slug}`、`/posts/{id}`、`/status`；帖子列表使用 `page`，评论使用 `comments_page`，侧边板块导航使用 `boards_page`。数据较少时，可打开 <http://127.0.0.1:5173/?page_size=1> 验证真实分页，无需额外写入测试帖子。
 
-正文与评论目前用 Vue 插值按纯文本安全展示，保留换行，用户 HTML 不会被执行；Markdown 展示在阶段 5 加入消毒渲染。注册登录在阶段 3、发帖评论在阶段 4 实现。
+正文与评论目前用 Vue 插值按纯文本安全展示，保留换行，用户 HTML 不会被执行；Markdown 展示在阶段 5 加入消毒渲染，发帖评论在阶段 4 实现。
+
+## 注册与登录
+
+首页导航提供“登录”和“注册”。注册需要用户名、密码与确认密码，邮箱选填；用户名遵守 Django 规则并做 Unicode 规范化，密码复用 Django 的长度、常见密码、纯数字和相似性校验。注册成功后转到登录页，自动填入新用户名；密码不会进入网址或持久化存储。后端字段错误逐项显示在 Arco 表单下。
+
+登录后导航显示用户名、头像首字母和退出按钮，“我的账号”位于 `/account`，只读取本人邮箱、简介及加入时间。未登录访问该页会跳转登录，成功后回到原站内地址；外站回跳和认证页循环会被拒绝。资料编辑与头像上传仍在阶段 5。
+
+| 方法与地址 | 输入及行为 |
+| --- | --- |
+| `POST /api/auth/register/` | `username`、`password`、`password_confirm`，可选 `email`；201 返回普通用户资料，不签发令牌。 |
+| `POST /api/auth/login/` | `username`、`password`；200 返回 `access` 和 `refresh`。 |
+| `POST /api/auth/refresh/` | `refresh`；200 返回新的两个令牌，旧 refresh 加入黑名单。 |
+| `POST /api/auth/logout/` | 当前 `refresh`；204 表示服务端撤销成功，不要求 access 仍有效。 |
+| `GET /api/auth/me/` | 请求头 `Authorization: Bearer <access>`；返回本人资料，无有效 JWT 时 401。 |
+
+access 有效期 5 分钟，refresh 有效期 1 天，每次刷新重新计算 refresh 的有效期。退出撤销当前 refresh，本地同时清理状态；已经签发的 access 最长仍可使用到过期。停用、删除账号或修改密码后，旧 access 和 refresh 都无法继续认证。网络故障导致退出撤销失败时，页面会明确提示，不把本地退出显示成服务端撤销成功。
+
+API 默认使用 JWT 并要求登录，公开阅读视图单独放行；Django Admin 继续使用原有会话和权限，后台登录不会替代论坛 JWT 登录。认证入口不读取过期的 Authorization 头，避免旧 access 妨碍重新登录或退出。
+
+前端由 Pinia 管理用户资料，本站 `/api/` 请求才自动附加令牌。一个标签页内同时发生的 401 共用一个刷新请求，较晚返回的旧 401 复用新 access，每个请求最多重试一次；登录、注册、退出和刷新自身不递归刷新。旧请求和迟到的刷新响应不能清理或恢复后来重新登录的会话。刷新失败会清理状态并返回登录页。
+
+当前教学阶段使用 localStorage 保存两个令牌，刷新页面可恢复登录。它可被页面脚本读取，存在 XSS 盗取风险；上线前评估 HttpOnly/Secure Cookie，并一起设计 CSRF、SameSite、跨标签页协调及刷新接口，不能只替换存储位置。
+
+认证入口按来源 IP 基础限流：登录 5 次/分钟、注册 3 次/小时、刷新与退出各 30 次/分钟，失败尝试同样计入，超限返回 429 和 Retry-After。当前使用 Django 默认进程内缓存，不信任请求自带的 X-Forwarded-For；部署阶段需要按可信代理和共享缓存重新配置，不能把这层限流视为完整的抗攻击方案。
+
+黑名单依赖 SimpleJWT 的数据库表，新环境须运行 `uv run python manage.py migrate`。上线时用服务器计划任务每天执行以下命令，清理已过期的令牌与黑名单记录；当前不创建本机定时任务：
+
+```powershell
+uv run python manage.py flushexpiredtokens
+```
+
+轮换及清理机制参考 [SimpleJWT 配置说明](https://django-rest-framework-simplejwt.readthedocs.io/en/stable/settings.html)与[黑名单说明](https://django-rest-framework-simplejwt.readthedocs.io/en/stable/blacklist_app.html)。
 
 ## 模型关系与校验
 
@@ -121,21 +153,25 @@ curl.exe -i "http://127.0.0.1:5173/api/posts/?board=announcements&page=1"
 前端目录：
 
 ```powershell
+npm.cmd test
 npm.cmd run build
 ```
 
 构建输出在 `Pyisland_F/dist`。`vite preview` 仅预览构建产物，当前没有 API 反向代理；完整联调使用 `npm.cmd run dev`。生产环境的 Nginx、HTTPS、数据库和媒体存储在阶段 7 配置。
 
-测试使用独立数据库，当前共 80 项，覆盖模型约束、删除策略、评论关系、后台表单与密码修改、用户组和受限职员权限、主题模板及静态资源、公开字段隐私、筛选分页、只读接口的写方法限制和关联查询数量；不会修改本机数据。pytest 在测试期间默认关闭 DEBUG，演示命令的测试会单独开启调试设置。
+后端 102 项测试使用独立数据库，覆盖模型、管理后台、公开接口，以及注册校验、权限字段隔离、登录失败、令牌有效期、轮换黑名单、退出、停用/删除/改密、基础限流和过期清理，不会修改本机数据。pytest 默认关闭 DEBUG，演示命令测试单独开启调试设置。前端 9 项 Node 测试直接使用 axios 拦截器，覆盖并发刷新、最多重试一次、外站隔离、刷新期间退出或重新登录、存储故障与安全回跳，不新增测试依赖。
+
+需要隔离联调时可先将 Django 的 `DATABASE_URL` 指向临时数据库，迁移后运行到另一个端口，再在单独的前端终端设置 `API_PROXY_TARGET` 指向它。日常启动不设置此变量，仍代理至 8000。多 Vite 实例需显式指定不同端口并使用 Vite 的 `--bypass-lock` 选项。
 
 ## 目录
 
 - `pyisland_bbs/`：Django 配置、路由与无数据库依赖的健康检查。
-- `accounts/`：自定义用户、用户后台和首次迁移。
+- `accounts/`：自定义用户、用户后台、注册与 JWT 认证接口和首次迁移。
 - `templates/unfold/helpers/`：登录页的少量中文展示适配。
 - `forum/`：板块、帖子、评论模型、后台、公开序列化器、只读视图、分页、演示命令和迁移。
-- `tests/`：模型、后台、只读接口及演示数据命令测试。
-- `Pyisland_F/src/`：Vue 页面、Router 和 axios 客户端；Pinia 和 Arco Design Vue 已注册，Django Admin 保持独立。
+- `tests/`：模型、后台、只读接口、认证和演示数据命令测试。
+- `Pyisland_F/src/`：Vue 页面、Router、Pinia、令牌状态与 axios 拦截器，组件统一使用 Arco。
+- `Pyisland_F/tests/`：无需浏览器即可运行的认证请求行为测试。
 - `.env.example`：本地配置模板。
 - `ROADMAP.md`：经审查修订的分阶段开发计划。
 - `AGENTS.md`：持续遵守的项目协作规则，包括自有代码的中文注释要求。

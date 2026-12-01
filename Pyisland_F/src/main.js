@@ -1,10 +1,20 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import { Alert, Avatar, Breadcrumb, Button, Card, Empty, List, Pagination, Spin, Tag } from '@arco-design/web-vue'
+import { Alert, Avatar, Breadcrumb, Button, Card, Empty, Form, Input, List, Message, Pagination, Spin, Tag } from '@arco-design/web-vue'
 import '@arco-design/web-vue/dist/arco.css'
 import './style.css'
 import App from './App.vue'
 import router from './router'
+import { setAuthExpiredHandler } from './api/client'
+
+// 认证失效统一返回登录页；登录/注册自身失败不会反复跳转。
+setAuthExpiredHandler(() => {
+  const current = router.currentRoute.value
+  // 首次导航尚未完成时由守卫记录目标页，不能把深层链接误改成首页。
+  if (!current.matched.length || current.name === 'login' || current.name === 'register') return
+  Message.info({ id: 'session-expired', content: '登录已失效，请重新登录。' })
+  void router.replace({ name: 'login', query: { redirect: current.fullPath } })
+})
 
 // Pinia 管理跨页面状态，Router 切换页面；Arco 组件按需注册，减少打包体积。
 createApp(App)
@@ -16,6 +26,8 @@ createApp(App)
   .use(Button)
   .use(Card)
   .use(Empty)
+  .use(Form)
+  .use(Input)
   .use(List)
   .use(Pagination)
   .use(Spin)

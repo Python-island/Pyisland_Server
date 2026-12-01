@@ -1,5 +1,16 @@
 <script setup>
-import { RouterLink, RouterView } from 'vue-router'
+import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { Message } from '@arco-design/web-vue'
+import { useAuthStore } from './stores/auth'
+
+const auth = useAuthStore()
+const router = useRouter()
+async function logout() {
+  try { await auth.logout() }
+  catch { Message.warning('本机已退出，但服务端撤销失败，原令牌将按有效期过期。') }
+  // 退出后受保护页面不再保留，公开页面维持当前阅读位置。
+  if (router.currentRoute.value.meta.requiresAuth) await router.replace('/')
+}
 </script>
 
 <template>
@@ -10,12 +21,25 @@ import { RouterLink, RouterView } from 'vue-router'
         <span class="brand-symbol" aria-hidden="true">P</span>
         <span>Pyisland <span class="brand-caption">论坛</span></span>
       </RouterLink>
-      <nav class="header-nav" aria-label="主导航"><RouterLink to="/">社区首页</RouterLink></nav>
+      <nav class="header-nav" aria-label="主导航">
+        <RouterLink class="nav-home" to="/">社区首页</RouterLink>
+        <template v-if="auth.isLoggedIn">
+          <RouterLink class="nav-account" to="/account">
+            <a-avatar :size="28" class="author-avatar">{{ auth.user.username.slice(0, 1).toUpperCase() }}</a-avatar>
+            <span>{{ auth.user.username }}</span>
+          </RouterLink>
+          <a-button size="small" :loading="auth.busy" @click="logout">退出</a-button>
+        </template>
+        <template v-else>
+          <RouterLink :to="{ name: 'login' }">登录</RouterLink>
+          <RouterLink class="nav-register" :to="{ name: 'register' }">注册</RouterLink>
+        </template>
+      </nav>
     </div>
   </header>
   <main class="page-container">
     <!-- 后续的板块、帖子详情等页面复用同一个导航和页脚。 -->
-    <RouterView />
+    <RouterView :key="$route.path" />
   </main>
   <footer class="site-footer"><span>Pyisland · 分享知识，连接彼此</span><RouterLink :to="{ name: 'status' }">服务状态</RouterLink></footer>
 </template>
