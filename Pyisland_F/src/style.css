@@ -75,6 +75,9 @@ h2 { font-size: 1.0625rem; line-height: 1.5; margin: 0 0 4px; }
 .nav-home.nav-active { color: var(--brand); font-weight: 600; }
 .header-nav .nav-register { padding: 7px 18px; border-radius: 6px; color: #fff; background: var(--brand); font-weight: 500; }
 .header-nav .nav-register:hover { color: #fff; background: var(--brand-hover); }
+/* 写帖子使用描边按钮，与实心的注册按钮区分登录前后的导航层级。 */
+.nav-write { padding: 6px 16px; border: 1px solid var(--brand); border-radius: 6px; color: var(--brand); font-weight: 500; white-space: nowrap; }
+.nav-write:hover { color: #fff; background: var(--brand); }
 .nav-account { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .nav-account > span:last-child { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-container { flex: 1; width: 100%; max-width: 1184px; margin: 0 auto; padding: 32px 24px 40px; }
@@ -162,6 +165,25 @@ h2 { font-size: 1.0625rem; line-height: 1.5; margin: 0 0 4px; }
 .comment-content { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9375rem; line-height: 1.8; margin: 12px 0 0; }
 .reply-reference { margin-top: 10px; }
 
+/* 作者操作放在帖子卡片右上角，不与标题和元信息争抢视觉焦点。 */
+.post-actions { display: flex; justify-content: flex-end; gap: 10px; margin-bottom: 14px; }
+.modal-text { margin: 0; color: var(--text-secondary); line-height: 1.8; }
+
+/* 发帖与编辑页限制表单宽度，长文本输入与详情阅读保持相近的行宽。 */
+.editor-container { max-width: 880px; margin: 0 auto; }
+.editor-title { font-size: 1.5rem; margin-bottom: 20px; }
+.editor-error { margin-bottom: 18px; }
+.editor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 8px; }
+.editor-actions a { color: var(--text-muted); font-size: .875rem; text-decoration: none; }
+.editor-actions a:hover { color: var(--brand); }
+
+/* 评论框与评论列表共用卡片，登录提示和字段错误都保留在同一区域。 */
+.comment-editor { padding: 22px 0 26px; border-top: 1px solid var(--line-soft); }
+.comment-form-error { margin-bottom: 12px; }
+.comment-editor-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+.comment-login-hint { margin: 0; text-align: center; color: var(--text-muted); font-size: .875rem; }
+.comment-login-hint a { color: var(--brand); text-decoration: none; font-weight: 600; }
+
 /* 认证页使用同主题介绍面板，表单保持白底与清晰的错误提示。 */
 .auth-layout { max-width: 1000px; margin: 24px auto; display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 0; align-items: stretch; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
 .auth-intro { display: flex; flex-direction: column; justify-content: center; padding: 44px 36px 24px; background: var(--brand-wash); }
@@ -232,6 +254,7 @@ code, pre { font-family: Consolas, monospace; font-size: .9375rem; }
   .header-nav { margin-left: auto; gap: 14px; }
   .header-nav .nav-home { display: none; }
   .header-nav .nav-register { padding: 6px 14px; }
+  .nav-write { padding: 5px 12px; }
   .nav-account > span:last-child { max-width: 90px; }
   .page-container { padding: 20px 16px 28px; }
   .forum-welcome { min-height: 0; padding: 24px; margin-bottom: 18px; }

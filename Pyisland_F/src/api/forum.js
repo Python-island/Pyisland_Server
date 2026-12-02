@@ -15,3 +15,16 @@ export const getPost = (id, signal) =>
 
 export const getComments = ({ id, page, pageSize }, signal) =>
   api.get(`posts/${encodeURIComponent(id)}/comments/`, { params: { page, page_size: pageSize }, signal }).then(({ data }) => data)
+
+// 写接口复用同一实例，自动附带令牌；400 字段错误由页面逐项回显，拦截器不弹全局提示。
+export const createPost = (payload) =>
+  api.post('posts/', payload).then(({ data }) => data)
+
+export const updatePost = (id, payload) =>
+  api.patch(`posts/${encodeURIComponent(id)}/`, payload).then(({ data }) => data)
+
+export const deletePost = (id) =>
+  api.delete(`posts/${encodeURIComponent(id)}/`)
+
+export const createComment = (id, content) =>
+  api.post(`posts/${encodeURIComponent(id)}/comments/`, { content }).then(({ data }) => data)

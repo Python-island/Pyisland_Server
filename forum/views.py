@@ -1,19 +1,25 @@
-"""公开只读视图；即使管理员已登录，也不会通过这些路由开放写操作。"""
+"""论坛视图：公开只读之外，按需开放帖子与评论写入，权限和模型校验都在服务端执行。"""
 
-from django.db.models import Count
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db.models import Count, F
+from rest_framework import status
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError as DRFValidationError
+from rest_framework.mixins import CreateModelMixin, DestroyModelMixin, UpdateModelMixin
 from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
 from rest_framework.viewsets import ReadOnlyModelViewSet
 
 from .models import Board, Comment, Post
+from .permissions import IsAuthorOrReadOnly
 from .serializers import (
-    BoardSerializer, CommentSerializer, PostDetailSerializer,
-    PostListQuerySerializer, PostListSerializer,
+    BoardSerializer, CommentSerializer, CommentWriteSerializer,
+    PostDetailSerializer, PostListQuerySerializer, PostListSerializer, PostWriteSerializer,
 )
 
 
 class BoardViewSet(ReadOnlyModelViewSet):
-    """按网址标识查板块；显式排序让聚合后的分页顺序保持稳定。"""
+    """按网址标识查板块；板块写入继续只在 Django Admin 开放，路由不提供写方法。"""
 
     queryset = Board.objects.annotate(post_count=Count('posts')).order_by('sort_order', 'id')
     serializer_class = BoardSerializer
@@ -21,10 +27,10 @@ class BoardViewSet(ReadOnlyModelViewSet):
     lookup_field = 'slug'
 
 
-class PostViewSet(ReadOnlyModelViewSet):
-    """返回帖子摘要或详情，并提供按帖子划分的评论分页。"""
+class PostViewSet(CreateModelMixin, UpdateModelMixin, DestroyModelMixin, ReadOnlyModelViewSet):
+    """帖子阅读公开，创建需登录，改删仅作者；评论在详情动作上独立分页和写入。"""
 
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthorOrReadOnly]
 
     def get_queryset(self):
         """用关联查询和聚合计数避免每条帖子额外查询作者、板块与评论数。"""
@@ -43,13 +49,84 @@ class PostViewSet(ReadOnlyModelViewSet):
         return queryset
 
     def get_serializer_class(self):
-        """只有详情返回正文；后续写入应另建写入序列化器，保持字段权限清楚。"""
+        """读契约与写契约分离：写入用白名单序列化器，输出仍回到公开字段结构。"""
+        if self.action in ('create', 'update', 'partial_update'):
+            return PostWriteSerializer
         return PostDetailSerializer if self.action == 'retrieve' else PostListSerializer
 
-    @action(detail=True, methods=['get'])
+    def retrieve(self, request, *args, **kwargs):
+        """每次详情访问都累加浏览量，并让响应中的计数与数据库保持一致。"""
+        instance = self.get_object()
+        # F() 表达式把自增放到数据库执行，避免并发请求读到旧值后互相覆盖。
+        Post.objects.filter(pk=instance.pk).update(view_count=F('view_count') + 1)
+        instance.refresh_from_db(fields=['view_count'])
+        serializer = self.get_serializer(instance)
+        return Response(serializer.data)
+
+    def perform_create(self, serializer):
+        """作者强制取登录用户；保存前显式执行模型校验，不依赖 ORM 的 save。"""
+        post = Post(author=self.request.user, **serializer.validated_data)
+        self._run_model_validation(post)
+        post.save()
+        serializer.instance = post
+
+    def perform_update(self, serializer):
+        """白名单不含作者和管理字段；先在内存实例上校验，通过后才写库。"""
+        post = serializer.instance
+        for field, value in serializer.validated_data.items():
+            setattr(post, field, value)
+        self._run_model_validation(post)
+        post.save()
+        serializer.instance = post
+
+    @staticmethod
+    def _run_model_validation(instance):
+        """把 Django 模型校验错误转换为 DRF 的 400 字段错误，供前端逐项回显。"""
+        try:
+            instance.full_clean()
+        except DjangoValidationError as error:
+            raise DRFValidationError(error.message_dict) from error
+
+    def _detail_response(self, instance, response_status):
+        """写入成功后重新走带聚合的查询集，保证作者、板块与评论数结构和阅读接口一致。"""
+        refreshed = self.get_queryset().get(pk=instance.pk)
+        serializer = PostDetailSerializer(refreshed, context=self.get_serializer_context())
+        return Response(serializer.data, status=response_status)
+
+    def create(self, request, *args, **kwargs):
+        """覆盖默认创建，避免写入序列化器的 slug 字符串直接作为板块响应结构。"""
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        return self._detail_response(serializer.instance, status.HTTP_201_CREATED)
+
+    def update(self, request, *args, **kwargs):
+        """更新同样回详情结构，PATCH 与全量 PUT 共用同一套校验。"""
+        partial = kwargs.pop('partial', False)
+        instance = self.get_object()
+        serializer = self.get_serializer(instance, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
+        return self._detail_response(serializer.instance, status.HTTP_200_OK)
+
+    @action(detail=True, methods=['get', 'post'])
     def comments(self, request, *args, **kwargs):
-        """先确认帖子存在，再分页读取评论；不存在的帖子必须返回 404。"""
+        """GET 分页读取评论；POST 在当前帖子下创建评论，帖子不存在时统一 404。"""
         post = self.get_object()
+        if request.method.lower() == 'post':
+            serializer = CommentWriteSerializer(data=request.data, context=self.get_serializer_context())
+            serializer.is_valid(raise_exception=True)
+            # 帖子来自网址、作者来自登录态，客户端无法指定这两个外键。
+            comment = Comment(post=post, author=request.user, **serializer.validated_data)
+            try:
+                # 显式复用 Comment.clean 的空白内容与回复关系校验，禁止 bulk 绕过。
+                comment.full_clean()
+            except DjangoValidationError as error:
+                raise DRFValidationError(error.message_dict) from error
+            comment.save()
+            output = CommentSerializer(comment, context=self.get_serializer_context())
+            return Response(output.data, status=status.HTTP_201_CREATED)
+
         comments = Comment.objects.filter(post_id=post.pk).select_related('author').order_by('created_at', 'id')
         page = self.paginate_queryset(comments)
         serializer = CommentSerializer(page, many=True, context=self.get_serializer_context())

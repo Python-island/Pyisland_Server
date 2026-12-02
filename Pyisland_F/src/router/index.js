@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import ForumView from '../views/ForumView.vue'
 import PostDetailView from '../views/PostDetailView.vue'
+import PostEditView from '../views/PostEditView.vue'
 import StatusView from '../views/StatusView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
 import AuthView from '../views/AuthView.vue'
@@ -14,6 +15,8 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'home', component: ForumView },
     { path: '/boards/:slug', name: 'board', component: ForumView },
+    { path: '/posts/new', name: 'post-create', component: PostEditView, meta: { requiresAuth: true } },
+    { path: '/posts/:id(\\d+)/edit', name: 'post-edit', component: PostEditView, meta: { requiresAuth: true } },
     { path: '/posts/:id(\\d+)', name: 'post', component: PostDetailView },
     { path: '/status', name: 'status', component: StatusView },
     { path: '/login', name: 'login', component: AuthView, meta: { guestOnly: true } },

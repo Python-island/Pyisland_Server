@@ -1,12 +1,15 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getPost, getComments } from '../api/forum'
+import { Message } from '@arco-design/web-vue'
+import { createComment, deletePost, getComments, getPost } from '../api/forum'
 import { useAsyncResource } from '../composables/useAsyncResource'
+import { useAuthStore } from '../stores/auth'
 import { formatDate, readPage } from '../utils/display'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 const id = computed(() => route.params.id)
 const page = computed(() => readPage(route.query.comments_page))
 const pageSize = computed(() => readPage(route.query.page_size, 10, 50))
@@ -14,9 +17,63 @@ const { data: post, error, loading, reload } = useAsyncResource(id, getPost)
 const commentParameters = computed(() => ({ id: id.value, page: page.value, pageSize: pageSize.value }))
 // 帖子正文与评论分别请求，翻评论页不会重新加载正文，评论失败也不遮住帖子。
 const { data: comments, error: commentError, loading: commentsLoading, reload: reloadComments } = useAsyncResource(commentParameters, getComments)
+// 作者按钮只做体验层显隐，真正的改删权限由后端对象权限兜底。
+const isAuthor = computed(() => auth.isLoggedIn && post.value?.author.id === auth.user.id)
+
+const deleteVisible = ref(false)
+const deleting = ref(false)
+const commentText = ref('')
+const commentSubmitting = ref(false)
+const commentFormError = ref('')
 
 function changePage(nextPage) {
   router.push({ query: { ...route.query, comments_page: nextPage === 1 ? undefined : String(nextPage) } })
+}
+
+async function confirmDelete() {
+  // 锁定确认按钮，防止重复提交删除请求。
+  if (deleting.value) return
+  deleting.value = true
+  try {
+    const target = post.value
+    await deletePost(id.value)
+    Message.success('帖子已删除。')
+    await router.replace({ name: 'board', params: { slug: target.board.slug } })
+  } catch (requestError) {
+    commentFormError.value = ''
+    Message.error(requestError.message)
+  } finally {
+    deleting.value = false
+    deleteVisible.value = false
+  }
+}
+
+async function submitComment() {
+  if (commentSubmitting.value) return
+  const content = commentText.value.trim()
+  if (!content) {
+    commentFormError.value = '评论内容不能为空。'
+    return
+  }
+  commentSubmitting.value = true
+  commentFormError.value = ''
+  try {
+    await createComment(id.value, content)
+    Message.success('评论已发表。')
+    commentText.value = ''
+    // 本地先更新总数，再跳到最后一页，确保新评论立即可见。
+    const newCount = post.value.comment_count + 1
+    post.value.comment_count = newCount
+    const lastPage = Math.max(1, Math.ceil(newCount / pageSize.value))
+    if (page.value === lastPage) reloadComments()
+    else router.push({ query: { ...route.query, comments_page: lastPage === 1 ? undefined : String(lastPage) } })
+  } catch (requestError) {
+    // 400 字段错误就地显示；401 等由请求层统一处理登录跳转。
+    const data = requestError.response?.data
+    commentFormError.value = data?.content ? (Array.isArray(data.content) ? data.content.join(' ') : data.content) : requestError.message
+  } finally {
+    commentSubmitting.value = false
+  }
 }
 </script>
 
@@ -35,6 +92,10 @@ function changePage(nextPage) {
       </a-breadcrumb>
       <a-card class="content-card post-card">
         <article>
+          <div v-if="isAuthor" class="post-actions">
+            <a-button size="small" @click="router.push({ name: 'post-edit', params: { id: post.id } })">编辑</a-button>
+            <a-button size="small" status="danger" @click="deleteVisible = true">删除</a-button>
+          </div>
           <div v-if="post.is_pinned || post.is_featured" class="post-flags"><a-tag v-if="post.is_pinned" color="arcoblue">置顶</a-tag><a-tag v-if="post.is_featured" color="orange">精选</a-tag></div>
           <h1 class="post-title">{{ post.title }}</h1>
           <div class="post-meta detail-meta"><a-avatar :size="32" class="author-avatar" aria-hidden="true">{{ post.author.username.slice(0, 1).toUpperCase() }}</a-avatar><span>{{ post.author.username }}</span><time :datetime="post.created_at">{{ formatDate(post.created_at) }}</time><span>{{ post.view_count }} 次浏览</span></div>
@@ -60,8 +121,31 @@ function changePage(nextPage) {
           </a-list>
           <a-empty v-else description="还没有评论" />
           <div v-if="comments.count" class="pagination-wrap" aria-label="评论分页"><a-pagination :total="comments.count" :current="page" :page-size="pageSize" simple @change="changePage" /></div>
+          <!-- 评论框放在底部；未登录时只给登录入口，避免匿名提交后再被 401 打断。 -->
+          <div class="comment-editor">
+            <template v-if="auth.isLoggedIn">
+              <a-alert v-if="commentFormError" type="error" class="comment-form-error" role="alert">{{ commentFormError }}</a-alert>
+              <a-textarea
+                v-model="commentText" :max-length="10000" :auto-size="{ minRows: 4, maxRows: 12 }"
+                placeholder="友善表达，写下你的评论…" aria-label="评论正文"
+              />
+              <div class="comment-editor-actions">
+                <a-button type="primary" :loading="commentSubmitting" @click="submitComment">发表评论</a-button>
+              </div>
+            </template>
+            <p v-else class="comment-login-hint">
+              <RouterLink :to="{ name: 'login', query: { redirect: route.fullPath } }">登录</RouterLink>
+              后即可参与评论，还没有账号？<RouterLink :to="{ name: 'register', query: { redirect: route.fullPath } }">立即注册</RouterLink>
+            </p>
+          </div>
         </template>
       </a-card>
+      <a-modal
+        v-model:visible="deleteVisible" :ok-loading="deleting" ok-text="确认删除" cancel-text="再想想"
+        title="删除帖子" :mask-closable="false" @ok="confirmDelete"
+      >
+        <p class="modal-text">删除后这篇帖子及其全部评论都无法恢复，确认继续吗？</p>
+      </a-modal>
     </template>
   </div>
 </template>

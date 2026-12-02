@@ -74,3 +74,38 @@ class PostListQuerySerializer(serializers.Serializer):
     """校验筛选参数；板块通过稳定的 slug 筛选，不接受任意 ORM 条件。"""
 
     board = serializers.SlugField(required=False, max_length=80)
+
+
+class PostWriteSerializer(serializers.ModelSerializer):
+    """帖子写入白名单：只接收板块、标题和正文。
+
+    作者、浏览量、置顶与加精标记均不在字段内，客户端无法伪造或篡改；
+    作者由视图从 request.user 填入，模型层 full_clean 在视图中显式执行。
+    """
+
+    # 写入也使用稳定的 slug 定位板块，避免把自增主键作为对外写入契约。
+    board = serializers.SlugRelatedField(slug_field='slug', queryset=Board.objects.all())
+
+    class Meta:
+        model = Post
+        fields = ('board', 'title', 'content')
+        # 各字段长度与模型保持一致，DRF 先拦截，模型校验作为最后一道防线。
+        extra_kwargs = {
+            'title': {'max_length': 200},
+            'content': {'max_length': 100_000, 'trim_whitespace': False},
+        }
+
+
+class CommentWriteSerializer(serializers.ModelSerializer):
+    """评论写入只接收正文；作者与所属帖子由视图根据登录态和网址填入。"""
+
+    class Meta:
+        model = Comment
+        fields = ('content',)
+        extra_kwargs = {'content': {'max_length': 10_000, 'trim_whitespace': False}}
+
+    def validate(self, attrs):
+        """楼中楼尚未开放，携带 parent 的请求明确报错，而不是被静默忽略。"""
+        if 'parent' in self.initial_data:
+            raise serializers.ValidationError({'parent': '当前版本暂不支持楼中楼回复。'})
+        return attrs

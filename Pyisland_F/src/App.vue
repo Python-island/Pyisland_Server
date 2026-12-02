@@ -25,6 +25,7 @@ async function logout() {
       <nav class="header-nav" aria-label="主导航">
         <RouterLink class="nav-home" to="/" :class="{ 'nav-active': ['home', 'board', 'post'].includes($route.name) }"><IconCompass aria-hidden="true" />社区首页</RouterLink>
         <template v-if="auth.isLoggedIn">
+          <RouterLink class="nav-write" :to="{ name: 'post-create' }">写帖子</RouterLink>
           <RouterLink class="nav-account" to="/account">
             <a-avatar :size="28" class="author-avatar">{{ auth.user.username.slice(0, 1).toUpperCase() }}</a-avatar>
             <span>{{ auth.user.username }}</span>

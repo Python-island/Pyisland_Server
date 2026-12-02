@@ -1,6 +1,6 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import { Alert, Avatar, Breadcrumb, Button, Card, Empty, Form, Input, List, Message, Pagination, Spin, Tag } from '@arco-design/web-vue'
+import { Alert, Avatar, Breadcrumb, Button, Card, Empty, Form, Input, List, Message, Modal, Pagination, Select, Spin, Tag, Textarea } from '@arco-design/web-vue'
 import '@arco-design/web-vue/dist/arco.css'
 import './style.css'
 import App from './App.vue'
@@ -29,8 +29,12 @@ createApp(App)
   .use(Form)
   .use(Input)
   .use(List)
+  .use(Modal)
   .use(Pagination)
+  .use(Select)
   .use(Spin)
   .use(Tag)
+  // Textarea 是 Arco 的独立组件，不随 Input 插件注册，需单独安装才能使用 a-textarea。
+  .use(Textarea)
   // Vue 将根组件挂载到 index.html 中的 #app 容器。
   .mount('#app')

@@ -36,7 +36,7 @@ def test_post_list_hides_body_and_private_user_fields(client, post, author):
 
 
 def test_post_detail_returns_body_without_embedding_comments(client, post, author):
-    """详情返回原文和评论总数，但不会一次性附带所有评论，也不增加浏览量。"""
+    """详情返回原文和评论总数，但不会一次性附带所有评论；浏览量在写操作阶段开始计数。"""
     Comment.objects.create(post=post, author=author, content='真实评论')
     response = client.get(f'/api/posts/{post.pk}/')
     assert response.status_code == 200
@@ -44,7 +44,7 @@ def test_post_detail_returns_body_without_embedding_comments(client, post, autho
     assert data['content'] == post.content
     assert data['comment_count'] == 1 and 'comments' not in data
     post.refresh_from_db()
-    assert post.view_count == 0
+    assert post.view_count == 1 and data['view_count'] == 1
 
 
 def test_filter_posts_by_board_slug(client, post, author):
@@ -122,20 +122,19 @@ def test_empty_board_and_post_comments(client, board, post):
 
 
 @pytest.mark.parametrize('role', ['anonymous', 'author', 'admin'])
-@pytest.mark.parametrize('method,target', [('post', 'boards'), ('patch', 'board'), ('post', 'posts'), ('put', 'post'), ('delete', 'post'), ('post', 'comments')])
-def test_read_api_rejects_writes_for_every_role(client, post, author, admin_user, role, method, target):
-    """绕过前端也无法写入；连管理员都必须继续通过 Admin 管理。"""
+@pytest.mark.parametrize('method,target', [('post', 'boards'), ('patch', 'board'), ('delete', 'board')])
+def test_board_writes_remain_admin_only_for_every_role(client, post, author, admin_user, role, method, target):
+    """板块写操作不随阶段 4 开放；任何论坛角色走 API 都只能得到 405，管理仍在 Admin。"""
     if role != 'anonymous':
         token = RefreshToken.for_user(author if role == 'author' else admin_user)
         client.defaults['HTTP_AUTHORIZATION'] = f'Bearer {token.access_token}'
     paths = {
-        'boards': '/api/boards/', 'board': f'/api/boards/{post.board.slug}/',
-        'posts': '/api/posts/', 'post': f'/api/posts/{post.pk}/',
-        'comments': f'/api/posts/{post.pk}/comments/',
+        'boards': '/api/boards/',
+        'board': f'/api/boards/{post.board.slug}/',
     }
     response = client.generic(method.upper(), paths[target], data='{}', content_type='application/json')
     assert response.status_code == 405
-    assert Post.objects.filter(pk=post.pk).exists()
+    assert Board.objects.filter(slug=post.board.slug).exists()
 
 
 def test_post_list_does_not_query_related_data_per_row(client, post, author, django_assert_num_queries):
