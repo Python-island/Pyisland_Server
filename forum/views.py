@@ -1,7 +1,8 @@
 """论坛视图：公开只读之外，按需开放帖子与评论写入，权限和模型校验都在服务端执行。"""
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Count, F
+from django.db.models import Count, F, Q
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError as DRFValidationError
@@ -15,6 +16,7 @@ from .permissions import IsAuthorOrReadOnly
 from .serializers import (
     BoardSerializer, CommentSerializer, CommentWriteSerializer,
     PostDetailSerializer, PostListQuerySerializer, PostListSerializer, PostWriteSerializer,
+    PublicUserSerializer, UserCommentSerializer,
 )
 
 
@@ -46,6 +48,13 @@ class PostViewSet(CreateModelMixin, UpdateModelMixin, DestroyModelMixin, ReadOnl
             board_slug = parameters.validated_data.get('board')
             if board_slug:
                 queryset = queryset.filter(board__slug=board_slug)
+            author_id = parameters.validated_data.get('author')
+            if author_id:
+                queryset = queryset.filter(author_id=author_id)
+            keyword = (parameters.validated_data.get('q') or '').strip()
+            if keyword:
+                # 标题和正文任一命中即可；icontains 参数化查询，不会拼接原始 SQL。
+                queryset = queryset.filter(Q(title__icontains=keyword) | Q(content__icontains=keyword))
         return queryset
 
     def get_serializer_class(self):
@@ -130,4 +139,27 @@ class PostViewSet(CreateModelMixin, UpdateModelMixin, DestroyModelMixin, ReadOnl
         comments = Comment.objects.filter(post_id=post.pk).select_related('author').order_by('created_at', 'id')
         page = self.paginate_queryset(comments)
         serializer = CommentSerializer(page, many=True, context=self.get_serializer_context())
+        return self.get_paginated_response(serializer.data)
+
+
+class UserViewSet(ReadOnlyModelViewSet):
+    """公开用户主页；只展示昵称、简介、头像和内容数量，停用账号不出现在接口中。"""
+
+    serializer_class = PublicUserSerializer
+    permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        """聚合发帖与评论数量，用户主页和评论动作共用；避免逐行统计。"""
+        return get_user_model().objects.filter(is_active=True).annotate(
+            post_count=Count('posts', distinct=True),
+            comment_count=Count('comments', distinct=True),
+        )
+
+    @action(detail=True)
+    def comments(self, request, *args, **kwargs):
+        """该用户发表的评论，按最新优先分页；附带帖子标题便于返回原讨论。"""
+        user = self.get_object()
+        comments = Comment.objects.filter(author=user).select_related('post').order_by('-created_at', '-id')
+        page = self.paginate_queryset(comments)
+        serializer = UserCommentSerializer(page, many=True)
         return self.get_paginated_response(serializer.data)

@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
 import { createPost, getBoards, getPost, updatePost } from '../api/forum'
 import { useAuthStore } from '../stores/auth'
+import MarkdownContent from '../components/MarkdownContent.vue'
 
 // 同一个页面承担发帖与编辑：路由名决定模式，路由守卫保证只有登录用户能进入。
 const route = useRoute()
@@ -20,6 +21,8 @@ const forbidden = ref(false)
 const boards = ref([])
 const fields = reactive({ board: undefined, title: '', content: '' })
 const message = ref('')
+// 编辑与预览共用同一份 Markdown 原文，切换不会提交或丢失内容。
+const previewing = ref(false)
 
 // 前端只做体验层校验，长度上限与后端模型保持一致，最终以服务端 400 回显为准。
 const rules = {
@@ -120,8 +123,20 @@ async function submit() {
             <a-input v-model="fields.title" name="title" aria-label="标题" placeholder="用一句话概括你想讨论的内容" :max-length="200" show-word-limit />
           </a-form-item>
           <a-form-item field="content" label="正文" :validate-trigger="['input', 'blur']">
-            <!-- 当前按纯文本写作与展示，Markdown 编辑预览在阶段 5 接入并做消毒渲染。 -->
-            <a-textarea v-model="fields.content" name="content" aria-label="正文" placeholder="写下你的想法、问题或分享…" :max-length="100000" :auto-size="{ minRows: 12, maxRows: 24 }" />
+            <!-- 支持 Markdown；预览与详情页使用同一套消毒渲染，所见即所得。 -->
+            <div class="editor-modes" role="tablist" aria-label="正文编辑方式">
+              <a-button size="mini" :type="previewing ? 'secondary' : 'primary'" @click="previewing = false">编辑</a-button>
+              <a-button size="mini" :type="previewing ? 'primary' : 'secondary'" @click="previewing = true">预览</a-button>
+              <span class="secondary">支持 Markdown 语法</span>
+            </div>
+            <a-textarea
+              v-if="!previewing" v-model="fields.content" name="content" aria-label="正文"
+              placeholder="写下你的想法、问题或分享，支持 Markdown…" :max-length="100000" :auto-size="{ minRows: 12, maxRows: 24 }"
+            />
+            <div v-else class="markdown-preview">
+              <MarkdownContent v-if="fields.content.trim()" :source="fields.content" />
+              <p v-else class="secondary">还没有内容可以预览。</p>
+            </div>
           </a-form-item>
           <div class="editor-actions">
             <a-button type="primary" html-type="submit" :loading="submitting">{{ editing ? '保存修改' : '发表帖子' }}</a-button>

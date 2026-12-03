@@ -171,3 +171,92 @@ def test_flush_expired_tokens_removes_only_expired_records(author):
     call_command('flushexpiredtokens')
     assert not OutstandingToken.objects.filter(jti=expired['jti']).exists()
     assert OutstandingToken.objects.filter(jti=live['jti']).exists()
+
+
+@pytest.fixture
+def temp_media(settings, tmp_path):
+    """头像测试写入临时目录，不污染项目 media 目录。"""
+    settings.MEDIA_ROOT = tmp_path
+    return tmp_path
+
+
+def image_upload(name='avatar.png', size=(40, 40), color='blue', content_type='image/png'):
+    """用 Pillow 生成真实 PNG，ImageField 会校验文件内容而不只看扩展名。"""
+    from io import BytesIO
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    buffer = BytesIO()
+    Image.new('RGB', size, color).save(buffer, 'PNG')
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type=content_type)
+
+
+def auth_headers(user):
+    """为隔离测试签发 access；不在断言或日志中输出令牌原文。"""
+    return {'HTTP_AUTHORIZATION': f'Bearer {RefreshToken.for_user(user).access_token}'}
+
+
+def upload_client(user):
+    """DRF 的测试客户端支持真正的 multipart 编码，用于头像上传。"""
+    from rest_framework.test import APIClient
+
+    api_client = APIClient()
+    api_client.credentials(HTTP_AUTHORIZATION=f'Bearer {RefreshToken.for_user(user).access_token}')
+    return api_client
+
+
+def test_profile_update_only_changes_public_fields(client, author):
+    """PATCH 可改邮箱和简介，用户名只读；响应仍是本人白名单资料。"""
+    response = client.patch(
+        '/api/auth/me/',
+        {'email': 'new@example.com', 'bio': '新的简介', 'username': 'hacked'},
+        content_type='application/json', **auth_headers(author),
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data['email'] == 'new@example.com' and data['bio'] == '新的简介'
+    author.refresh_from_db()
+    assert author.username == 'alice' and author.email == 'new@example.com'
+
+
+def test_profile_update_validates_email_and_bio_length(client, author):
+    """无效邮箱和超长简介回显字段错误，不写入数据库。"""
+    assert client.patch('/api/auth/me/', {'email': 'bad'}, content_type='application/json', **auth_headers(author)).status_code == 400
+    response = client.patch('/api/auth/me/', {'bio': 'x' * 501}, content_type='application/json', **auth_headers(author))
+    assert response.status_code == 400 and 'bio' in response.json()
+
+
+def test_profile_update_requires_jwt(client, author):
+    """匿名或后台会话不能修改论坛用户资料。"""
+    assert client.patch('/api/auth/me/', {'bio': '匿名'}, content_type='application/json').status_code == 401
+    client.force_login(author)
+    assert client.patch('/api/auth/me/', {'bio': '后台会话'}, content_type='application/json').status_code == 401
+
+
+def test_avatar_upload_saves_image_and_returns_absolute_url(client, author, temp_media):
+    """合法图片写入媒体目录并返回可访问地址；旧接口结构不变。"""
+    response = upload_client(author).patch('/api/auth/me/', {'avatar': image_upload()}, format='multipart')
+    assert response.status_code == 200
+    author.refresh_from_db()
+    assert author.avatar and (temp_media / author.avatar.name).exists()
+    assert response.json()['avatar'].startswith('http://testserver/media/')
+
+
+@pytest.mark.parametrize('content', ['not an image', b'', 'x' * 2])
+def test_avatar_upload_rejects_invalid_files(client, author, temp_media, content):
+    """伪造扩展名或空文件不能通过 Pillow 的真实图片校验。"""
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    upload = SimpleUploadedFile('avatar.png', content.encode() if isinstance(content, str) else content, content_type='image/png')
+    response = upload_client(author).patch('/api/auth/me/', {'avatar': upload}, format='multipart')
+    assert response.status_code == 400 and 'avatar' in response.json()
+
+
+def test_avatar_upload_enforces_size_limit(client, author, temp_media, monkeypatch):
+    """超过上限的合法图片同样被拒绝，限制值由服务端配置决定。"""
+    from accounts import serializers
+
+    monkeypatch.setattr(serializers, 'AVATAR_MAX_BYTES', 100)
+    response = upload_client(author).patch('/api/auth/me/', {'avatar': image_upload()}, format='multipart')
+    assert response.status_code == 400 and 'avatar' in response.json()

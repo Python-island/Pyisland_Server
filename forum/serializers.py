@@ -7,11 +7,26 @@ from .models import Board, Comment, Post
 
 
 class AuthorSerializer(serializers.ModelSerializer):
-    """仅返回公开身份；邮箱、密码哈希、登录时间与权限标记均不暴露。"""
+    """仅返回公开身份；邮箱、密码哈希、登录时间与权限标记均不暴露。
+
+    头像是用户主动公开的资料，列表与评论据此展示统一头像；没有头像时为空。
+    """
 
     class Meta:
         model = get_user_model()
-        fields = ('id', 'username')
+        fields = ('id', 'username', 'avatar')
+        read_only_fields = fields
+
+
+class PublicUserSerializer(serializers.ModelSerializer):
+    """用户主页公开资料；帖子与评论数量由视图聚合，不暴露邮箱和权限字段。"""
+
+    post_count = serializers.IntegerField(read_only=True)
+    comment_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = get_user_model()
+        fields = ('id', 'username', 'bio', 'avatar', 'date_joined', 'post_count', 'comment_count')
         read_only_fields = fields
 
 
@@ -71,9 +86,15 @@ class CommentSerializer(serializers.ModelSerializer):
 
 
 class PostListQuerySerializer(serializers.Serializer):
-    """校验筛选参数；板块通过稳定的 slug 筛选，不接受任意 ORM 条件。"""
+    """校验筛选参数；板块通过稳定的 slug 筛选，不接受任意 ORM 条件。
+
+    q 只用于标题和正文的包含匹配，长度受限避免超长查询串拖慢数据库；
+    author 按用户公开编号筛选，用于个人主页的帖子列表。
+    """
 
     board = serializers.SlugField(required=False, max_length=80)
+    q = serializers.CharField(required=False, allow_blank=True, max_length=100)
+    author = serializers.IntegerField(required=False, min_value=1)
 
 
 class PostWriteSerializer(serializers.ModelSerializer):
@@ -109,3 +130,14 @@ class CommentWriteSerializer(serializers.ModelSerializer):
         if 'parent' in self.initial_data:
             raise serializers.ValidationError({'parent': '当前版本暂不支持楼中楼回复。'})
         return attrs
+
+
+class UserCommentSerializer(serializers.ModelSerializer):
+    """个人主页的评论列表；附带帖子标题，方便直接跳回讨论。"""
+
+    post_title = serializers.CharField(source='post.title', read_only=True)
+
+    class Meta:
+        model = Comment
+        fields = ('id', 'content', 'post_id', 'post_title', 'created_at')
+        read_only_fields = fields

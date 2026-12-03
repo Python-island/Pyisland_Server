@@ -52,10 +52,14 @@ class LogoutView(TokenBlacklistView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class MeView(generics.RetrieveAPIView):
-    """只读取 JWT 对应的本人资料，不接受 URL 用户编号。"""
+class MeView(generics.RetrieveUpdateAPIView):
+    """读取或修改本人资料；只接受 PATCH，避免整表覆盖。
+
+    可写字段限定为邮箱、简介和头像，用户名与加入时间在序列化器中只读。
+    """
 
     serializer_class = MeSerializer
+    http_method_names = ['get', 'patch', 'head', 'options']
 
     def get_object(self):
         return self.request.user

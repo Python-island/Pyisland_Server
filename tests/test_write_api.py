@@ -42,7 +42,7 @@ def test_author_creates_post_with_server_side_identity_and_flags(client, author,
     assert created.author_id == author.pk
     assert created.is_pinned is False and created.is_featured is False and created.view_count == 0
     # 响应复用阅读详情契约：作者和板块为嵌套对象，且包含评论总数。
-    assert data['author'] == {'id': author.pk, 'username': author.username}
+    assert data['author'] == {'id': author.pk, 'username': author.username, 'avatar': None}
     assert data['board'] == {'id': board.pk, 'name': board.name, 'slug': board.slug}
     assert data['comment_count'] == 0 and data['content'] == payload['content']
 
@@ -129,7 +129,7 @@ def test_authenticated_user_creates_comment_on_target_post(client, post, other_u
     data = response.json()
     comment = Comment.objects.get(pk=data['id'])
     assert comment.post_id == post.pk and comment.author_id == other_user.pk and comment.parent_id is None
-    assert data['author'] == {'id': other_user.pk, 'username': other_user.username}
+    assert data['author'] == {'id': other_user.pk, 'username': other_user.username, 'avatar': None}
     assert set(data) == {'id', 'content', 'author', 'parent_id', 'created_at'}
 
 

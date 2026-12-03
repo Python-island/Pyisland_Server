@@ -29,7 +29,7 @@ def test_post_list_hides_body_and_private_user_fields(client, post, author):
     assert response.status_code == 200
     item = response.json()['results'][0]
     assert 'content' not in item and 'comments' not in item
-    assert set(item['author']) == {'id', 'username'}
+    assert set(item['author']) == {'id', 'username', 'avatar'}
     assert item['author']['id'] == author.pk
     assert item['board'] == {'id': post.board_id, 'name': post.board.name, 'slug': post.board.slug}
     assert author.email not in response.content.decode()
@@ -98,7 +98,7 @@ def test_comments_are_paginated_and_do_not_cross_posts(client, post, author):
     rows = first['results'] + second['results']
     assert first['count'] == second['count'] == 12
     assert [item['id'] for item in rows] == [comment.pk for comment in comments]
-    assert all(set(item['author']) == {'id', 'username'} for item in rows)
+    assert all(set(item['author']) == {'id', 'username', 'avatar'} for item in rows)
     assert all(item['parent_id'] is None for item in rows)
 
 
@@ -151,4 +151,76 @@ def test_comment_list_does_not_query_authors_per_row(client, post, author, djang
         Comment.objects.create(post=post, author=author, content=f'评论 {i}')
     with django_assert_num_queries(3):
         response = client.get(f'/api/posts/{post.pk}/comments/')
+    assert len(response.json()['results']) == 8
+
+
+def test_search_matches_title_and_content(client, board, author):
+    """搜索同时命中标题与正文，空关键词等于不筛选，过长关键词被拒绝。"""
+    title_match = Post.objects.create(board=board, author=author, title='Django 路由设计', content='其他内容')
+    content_match = Post.objects.create(board=board, author=author, title='另一个问题', content='讨论 QuerySet 性能')
+    Post.objects.create(board=board, author=author, title='无关讨论', content='无关正文')
+
+    by_title = client.get('/api/posts/', {'q': '路由'}).json()
+    assert by_title['count'] == 1 and by_title['results'][0]['id'] == title_match.pk
+    by_content = client.get('/api/posts/', {'q': 'queryset'}).json()
+    assert by_content['count'] == 1 and by_content['results'][0]['id'] == content_match.pk
+    assert client.get('/api/posts/', {'q': '   '}).json()['count'] == 3
+    assert client.get('/api/posts/', {'q': 'x' * 101}).status_code == 400
+
+
+def test_search_can_be_scoped_to_board(client, post, author):
+    """板块筛选与关键词同时生效，不会把其他板块的命中混进结果。"""
+    other = Board.objects.create(name='其他板块', slug='other')
+    Post.objects.create(board=other, author=author, title='模型测试的延伸', content='正文')
+    result = client.get('/api/posts/', {'board': post.board.slug, 'q': '模型测试'}).json()
+    assert result['count'] == 1 and result['results'][0]['id'] == post.pk
+
+
+def test_post_list_filters_by_author(client, post, author, django_user_model):
+    """个人主页按作者编号取帖子，其他作者的内容不会混入。"""
+    other = django_user_model.objects.create_user(username='bob', password='测试口令-Test2026!')
+    Post.objects.create(board=post.board, author=other, title='别人的帖子', content='正文')
+    result = client.get('/api/posts/', {'author': author.pk}).json()
+    assert result['count'] == 1 and result['results'][0]['id'] == post.pk
+    assert client.get('/api/posts/', {'author': 999999}).json()['count'] == 0
+
+
+def test_public_user_profile_exposes_only_public_fields(client, post, author):
+    """用户主页返回昵称、简介、头像和内容数量，不泄露邮箱或权限字段。"""
+    author.email = 'private@example.com'
+    author.bio = '喜欢 Django'
+    author.save()
+    Comment.objects.create(post=post, author=author, content='评论')
+    response = client.get(f'/api/users/{author.pk}/')
+    assert response.status_code == 200
+    data = response.json()
+    assert set(data) == {'id', 'username', 'bio', 'avatar', 'date_joined', 'post_count', 'comment_count'}
+    assert data['post_count'] == 1 and data['comment_count'] == 1
+    assert author.email not in response.content.decode()
+
+
+def test_inactive_user_profile_is_not_public(client, author):
+    """停用账号不出现在公开接口，与不存在用户同样返回 404。"""
+    author.is_active = False
+    author.save()
+    assert client.get(f'/api/users/{author.pk}/').status_code == 404
+
+
+def test_user_comments_are_paged_with_post_titles(client, post, author):
+    """用户评论按最新优先分页，并附带帖子编号和标题。"""
+    comments = [Comment.objects.create(post=post, author=author, content=f'历史评论 {i}') for i in range(12)]
+    first = client.get(f'/api/users/{author.pk}/comments/').json()
+    second = client.get(f'/api/users/{author.pk}/comments/', {'page': 2}).json()
+    rows = first['results'] + second['results']
+    assert first['count'] == second['count'] == 12
+    assert [item['id'] for item in rows] == [comment.pk for comment in reversed(comments)]
+    assert all(item['post_id'] == post.pk and item['post_title'] == post.title for item in rows)
+
+
+def test_user_comment_list_does_not_query_posts_per_row(client, post, author, django_assert_num_queries):
+    """用户评论的帖子标题通过关联查询取得，不随评论条数增加查询。"""
+    for i in range(8):
+        Comment.objects.create(post=post, author=author, content=f'评论 {i}')
+    with django_assert_num_queries(3):
+        response = client.get(f'/api/users/{author.pk}/comments/')
     assert len(response.json()['results']) == 8

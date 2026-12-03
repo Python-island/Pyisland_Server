@@ -3,6 +3,7 @@ import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
 import { IconCompass } from '@arco-design/web-vue/es/icon'
 import { useAuthStore } from './stores/auth'
+import UserAvatar from './components/UserAvatar.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -27,7 +28,7 @@ async function logout() {
         <template v-if="auth.isLoggedIn">
           <RouterLink class="nav-write" :to="{ name: 'post-create' }">写帖子</RouterLink>
           <RouterLink class="nav-account" to="/account">
-            <a-avatar :size="28" class="author-avatar">{{ auth.user.username.slice(0, 1).toUpperCase() }}</a-avatar>
+            <UserAvatar :user="auth.user" :size="28" />
             <span>{{ auth.user.username }}</span>
           </RouterLink>
           <a-button size="small" :loading="auth.busy" @click="logout">退出</a-button>

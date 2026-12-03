@@ -57,5 +57,12 @@ export const useAuthStore = defineStore('auth', () => {
     } finally { busy.value = false }
   }
 
-  return { user, hasSession, isLoggedIn, busy, login, register, logout, ensureUser }
+  async function updateProfile(payload) {
+    // 资料与头像走同一 PATCH 接口；头像用 FormData，成功响应就是最新本人资料。
+    const { data } = await api.patch('auth/me/', payload, { quiet: true })
+    user.value = data
+    return data
+  }
+
+  return { user, hasSession, isLoggedIn, busy, login, register, logout, ensureUser, updateProfile }
 })

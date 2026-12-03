@@ -5,7 +5,9 @@ import { Message } from '@arco-design/web-vue'
 import { createComment, deletePost, getComments, getPost } from '../api/forum'
 import { useAsyncResource } from '../composables/useAsyncResource'
 import { useAuthStore } from '../stores/auth'
-import { formatDate, readPage } from '../utils/display'
+import { formatDate, formatRelativeTime, readPage } from '../utils/display'
+import MarkdownContent from '../components/MarkdownContent.vue'
+import UserAvatar from '../components/UserAvatar.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -98,9 +100,12 @@ async function submitComment() {
           </div>
           <div v-if="post.is_pinned || post.is_featured" class="post-flags"><a-tag v-if="post.is_pinned" color="arcoblue">置顶</a-tag><a-tag v-if="post.is_featured" color="orange">精选</a-tag></div>
           <h1 class="post-title">{{ post.title }}</h1>
-          <div class="post-meta detail-meta"><a-avatar :size="32" class="author-avatar" aria-hidden="true">{{ post.author.username.slice(0, 1).toUpperCase() }}</a-avatar><span>{{ post.author.username }}</span><time :datetime="post.created_at">{{ formatDate(post.created_at) }}</time><span>{{ post.view_count }} 次浏览</span></div>
-          <!-- 先用插值按纯文本展示，自动转义 HTML；Markdown 消毒渲染在阶段 5 实现。 -->
-          <div class="post-content">{{ post.content }}</div>
+          <div class="post-meta detail-meta">
+            <RouterLink :to="{ name: 'user', params: { id: post.author.id } }" class="meta-author"><UserAvatar :user="post.author" :size="32" /><span>{{ post.author.username }}</span></RouterLink>
+            <time :datetime="post.created_at">{{ formatDate(post.created_at) }}</time><span>{{ post.view_count }} 次浏览</span>
+          </div>
+          <!-- 正文由 Markdown 渲染并经 DOMPurify 消毒；原始内容仍以纯文本存库。 -->
+          <MarkdownContent class="post-content" :source="post.content" />
         </article>
       </a-card>
       <a-card class="content-card comments-card">
@@ -112,10 +117,10 @@ async function submitComment() {
         </div>
         <template v-else-if="comments">
           <a-list v-if="comments.results.length" class="comment-list" :bordered="false">
-            <a-list-item v-for="comment in comments.results" :key="comment.id">
+            <a-list-item v-for="(comment, index) in comments.results" :key="comment.id">
               <article class="comment-row">
-                <a-avatar :size="36" class="author-avatar" aria-hidden="true">{{ comment.author.username.slice(0, 1).toUpperCase() }}</a-avatar>
-                <div class="comment-body"><div class="post-meta"><strong>{{ comment.author.username }}</strong><time :datetime="comment.created_at">{{ formatDate(comment.created_at) }}</time><span>#{{ comment.id }}</span></div><p v-if="comment.parent_id" class="secondary reply-reference">回复评论 #{{ comment.parent_id }}</p><p class="comment-content">{{ comment.content }}</p></div>
+                <RouterLink :to="{ name: 'user', params: { id: comment.author.id } }"><UserAvatar :user="comment.author" :size="36" /></RouterLink>
+                <div class="comment-body"><div class="post-meta"><RouterLink :to="{ name: 'user', params: { id: comment.author.id } }"><strong>{{ comment.author.username }}</strong></RouterLink><time :datetime="comment.created_at" :title="formatDate(comment.created_at)">{{ formatRelativeTime(comment.created_at) }}</time><span>#{{ (page - 1) * pageSize + index + 1 }}</span></div><p v-if="comment.parent_id" class="secondary reply-reference">回复评论 #{{ comment.parent_id }}</p><p class="comment-content">{{ comment.content }}</p></div>
               </article>
             </a-list-item>
           </a-list>

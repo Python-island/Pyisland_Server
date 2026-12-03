@@ -12,6 +12,8 @@
   "dependencies": {
     "@arco-design/web-vue": "^2.59.0",
     "axios": "^1.21.1",
+    "dompurify": "^3.5.1",
+    "markdown-it": "^14.3.3",
     "pinia": "^3.0.4",
     "vue": "^3.5.41",
     "vue-router": "^4.6.5"

@@ -2,11 +2,13 @@
 
 from rest_framework.routers import DefaultRouter
 
-from .views import BoardViewSet, PostViewSet
+from .views import BoardViewSet, PostViewSet, UserViewSet
 
 router = DefaultRouter()
 router.register('boards', BoardViewSet, basename='board')
 # get_queryset 动态构建查询，因此显式提供 basename 以生成稳定的路由名称。
 router.register('posts', PostViewSet, basename='post')
+# 公开用户主页与评论列表；按自增编号读取，不暴露账号私有字段。
+router.register('users', UserViewSet, basename='user')
 
 urlpatterns = router.urls

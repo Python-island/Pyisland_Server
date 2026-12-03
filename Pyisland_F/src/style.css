@@ -157,7 +157,7 @@ h2 { font-size: 1.0625rem; line-height: 1.5; margin: 0 0 4px; }
 .content-card .arco-card-body { padding: 32px; }
 .post-title { font-size: clamp(1.5rem, 3vw, 2rem); overflow-wrap: anywhere; }
 .detail-meta { margin-top: 20px; }
-.post-content { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.95; font-size: 1rem; padding-top: 28px; margin-top: 28px; border-top: 1px solid var(--line-soft); }
+.post-content { overflow-wrap: anywhere; line-height: 1.95; font-size: 1rem; padding-top: 28px; margin-top: 28px; border-top: 1px solid var(--line-soft); }
 .comments-card { margin-top: 24px; }
 .comments-card .arco-card-body { padding-top: 0; padding-bottom: 0; }
 .comment-row { display: flex; align-items: flex-start; gap: 14px; width: 100%; }
@@ -225,6 +225,53 @@ code, pre { font-family: Consolas, monospace; font-size: .9375rem; }
 .connection-card .arco-alert-title, .connection-card .arco-alert-content { font-size: .875rem; overflow-wrap: anywhere; }
 .next-step { color: var(--text-muted); font-size: .875rem; margin: 22px 0 0; }
 
+/* 搜索框、骨架屏与置顶样式；骨架屏在减少动态偏好下停止动画。 */
+.feed-search { display: flex; gap: 10px; padding: 18px 0; border-bottom: 1px solid var(--line-soft); }
+.feed-search .arco-input-wrapper { flex: 1; min-width: 0; }
+.skeleton-panel { padding: 22px 0; }
+.skeleton-row { height: 56px; margin-bottom: 12px; border-radius: 8px; background: linear-gradient(90deg, #f2f3f5 25%, #fafafa 37%, #f2f3f5 63%); background-size: 400% 100%; animation: skeleton-shimmer 1.4s ease infinite; }
+@keyframes skeleton-shimmer { from { background-position: 100% 50%; } to { background-position: 0 50%; } }
+@media (prefers-reduced-motion: reduce) { .skeleton-row { animation: none; } }
+.post-list .is-pinned .post-row { padding-left: 12px; border-left: 3px solid var(--brand); }
+.post-list .arco-list-item.is-pinned { background: var(--brand-wash); }
+
+/* Markdown 正文排版：标题、代码块、引用、列表、表格和图片均限制在卡片宽度内。 */
+.markdown-body { line-height: 1.85; overflow-wrap: anywhere; }
+.markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 { margin: 1.3em 0 .6em; line-height: 1.5; }
+.markdown-body h1 { font-size: 1.5rem; }
+.markdown-body h2 { font-size: 1.25rem; }
+.markdown-body h3 { font-size: 1.0625rem; }
+.markdown-body p { margin: 0 0 1em; }
+.markdown-body ul, .markdown-body ol { margin: 0 0 1em; padding-left: 1.5em; }
+.markdown-body a { color: var(--brand); }
+.markdown-body code { padding: 2px 6px; border-radius: 4px; background: var(--page-bg); font-family: Consolas, monospace; font-size: .9em; }
+.markdown-body pre { margin: 0 0 1em; padding: 16px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--page-bg); }
+.markdown-body pre code { padding: 0; background: none; }
+.markdown-body blockquote { margin: 0 0 1em; padding: 6px 16px; color: var(--text-secondary); border-left: 3px solid var(--brand-pale); background: var(--brand-wash); }
+.markdown-body img { max-width: 100%; height: auto; border-radius: 8px; }
+.markdown-body table { width: 100%; margin-bottom: 1em; border-collapse: collapse; }
+.markdown-body th, .markdown-body td { padding: 8px 10px; border: 1px solid var(--line); }
+.markdown-body hr { margin: 1.5em 0; border: none; border-top: 1px solid var(--line); }
+
+/* 个人主页与资料编辑：头像、简介和内容列表共用卡片间距。 */
+.profile-container { max-width: 880px; margin: 0 auto; }
+.profile-section { margin-top: 24px; }
+.profile-heading { display: flex; align-items: center; gap: 20px; }
+.profile-copy { min-width: 0; }
+.profile-copy h1 { font-size: 1.5rem; margin-bottom: 4px; overflow-wrap: anywhere; }
+.profile-bio { margin: 12px 0 0; color: var(--text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+.user-comment-list .arco-list-item { padding: 18px 0; border-bottom-color: var(--line-soft); }
+.user-comment-text { margin: 0 0 10px; font-size: .9375rem; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.profile-link { color: var(--brand); text-decoration: none; }
+.meta-author { display: inline-flex; align-items: center; gap: 8px; color: var(--text-secondary); text-decoration: none; }
+.meta-author:hover { color: var(--brand); }
+.avatar-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 18px 0 24px; }
+.avatar-pick { position: relative; display: inline-block; padding: 7px 14px; border: 1px solid var(--brand); border-radius: 6px; color: var(--brand); font-size: .875rem; cursor: pointer; }
+.avatar-pick input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.avatar-pick:hover { background: var(--brand-soft); }
+.editor-modes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.markdown-preview { width: 100%; min-height: 220px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 8px; }
+
 /* 平板缩小插画与认证分栏，窄屏让板块导航移到列表上方。 */
 @media (max-width: 900px) {
   .forum-welcome .community-artwork { width: 200px; }
@@ -268,6 +315,8 @@ code, pre { font-family: Consolas, monospace; font-size: .9375rem; }
   .post-row { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: start; gap: 10px 12px; }
   .post-counts { grid-column: 2; flex-direction: row; flex-wrap: wrap; gap: 14px; }
   .pagination-wrap { justify-content: center; }
+  .feed-search { flex-wrap: wrap; }
+  .profile-heading { align-items: flex-start; }
   .auth-intro { padding: 26px 24px; }
   .auth-card .arco-card-body { padding: 28px 24px; }
   .connection-card .arco-card-header, .connection-card .arco-card-body { padding: 20px; }

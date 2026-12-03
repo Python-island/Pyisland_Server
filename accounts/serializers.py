@@ -10,14 +10,31 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, Toke
 
 User = get_user_model()
 
+# 头像上传上限；前端只做提示，最终以服务端校验为准。
+AVATAR_MAX_BYTES = 2 * 1024 * 1024
+AVATAR_CONTENT_TYPES = {'image/jpeg', 'image/png', 'image/webp'}
+
 
 class MeSerializer(serializers.ModelSerializer):
-    """只返回当前用户自己的资料，公开作者仍使用 forum 的精简序列化器。"""
+    """本人资料；可修改邮箱、简介和头像，用户名与加入时间只读。
+
+    公开作者仍使用 forum 的精简序列化器，这里可写字段不会影响他人可见范围。
+    """
 
     class Meta:
         model = User
         fields = ('id', 'username', 'email', 'bio', 'avatar', 'date_joined')
-        read_only_fields = fields
+        read_only_fields = ('id', 'username', 'date_joined')
+
+    def validate_avatar(self, value):
+        """限制文件大小与声明的图片类型；ImageField 还会用 Pillow 验证真实图片。"""
+        if not value:
+            return value
+        if value.size > AVATAR_MAX_BYTES:
+            raise serializers.ValidationError('头像不能超过 2 MB。')
+        if getattr(value, 'content_type', '') not in AVATAR_CONTENT_TYPES:
+            raise serializers.ValidationError('头像仅支持 JPEG、PNG 或 WebP 图片。')
+        return value
 
 
 class RegisterSerializer(serializers.Serializer):
