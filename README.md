@@ -2,6 +2,8 @@
 
 Django 6.1 + Vue 3 + Arco Design Vue 论坛项目，使用 uv 管理后端、npm 管理前端。目前完成阶段 5：核心模型、Unfold 管理后台、公开分页阅读、JWT 认证、发帖评论与作者权限，以及 Markdown 渲染、搜索、个人主页、资料编辑和头像上传。
 
+代码仓库：<https://github.com/Python-island/Pyisland_Server.git>。其他开发人员可 clone 后向 `main` 分支提交；有写权限可直接推送，无权限请提交 Pull Request，提交前请运行下方的检查和测试。
+
 ## 环境
 
 - Python 3.13、uv
@@ -188,7 +190,7 @@ npm.cmd run build
 - `Pyisland_F/src/`：Vue 页面（首页搜索、详情 Markdown、个人主页、账号编辑与发帖页）、Router、Pinia、令牌状态与 axios 拦截器，组件统一使用 Arco。
 - `Pyisland_F/tests/`：无需浏览器即可运行的认证请求行为测试。
 - `.env.example`：本地配置模板。
-- `ROADMAP.md`：经审查修订的分阶段开发计划。
+- `ROADMAP.md`：开发路线图，仅在本地维护，已加入 `.gitignore`，不随仓库提交。
 - `AGENTS.md`：持续遵守的项目协作规则，包括自有代码的中文注释要求。
 
 提交 `uv.lock`、`Pyisland_F/package-lock.json` 和未来的数据库迁移文件。不要提交 `.env`、SQLite 数据库、上传文件、依赖目录或构建产物。
