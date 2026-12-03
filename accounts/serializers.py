@@ -8,6 +8,8 @@ from rest_framework import serializers
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
 
+from .images import AvatarImageError, prepare_avatar
+
 User = get_user_model()
 
 # 头像上传上限；前端只做提示，最终以服务端校验为准。
@@ -27,14 +29,21 @@ class MeSerializer(serializers.ModelSerializer):
         read_only_fields = ('id', 'username', 'date_joined')
 
     def validate_avatar(self, value):
-        """限制文件大小与声明的图片类型；ImageField 还会用 Pillow 验证真实图片。"""
+        """限制大小与声明的图片类型，并缩放为 256px 内的 WebP。
+
+        ImageField 会先用 Pillow 验证真实图片；这里再处理像素上限、方向和体积，
+        返回值已替换为处理后的文件，原图不会写入媒体目录。
+        """
         if not value:
             return value
         if value.size > AVATAR_MAX_BYTES:
             raise serializers.ValidationError('头像不能超过 2 MB。')
         if getattr(value, 'content_type', '') not in AVATAR_CONTENT_TYPES:
             raise serializers.ValidationError('头像仅支持 JPEG、PNG 或 WebP 图片。')
-        return value
+        try:
+            return prepare_avatar(value)
+        except AvatarImageError as error:
+            raise serializers.ValidationError(str(error)) from error
 
 
 class RegisterSerializer(serializers.Serializer):
