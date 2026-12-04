@@ -28,6 +28,3 @@ dist/
 .DS_Store
 Thumbs.db
 .sites-runtime/
-
-# 仅本地维护的技术路线，不提交到公开仓库
-ROADMAP.md
