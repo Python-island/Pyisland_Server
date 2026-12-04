@@ -1,6 +1,6 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import { Alert, Avatar, Breadcrumb, Button, Card, Empty, Form, Input, List, Message, Modal, Pagination, Select, Spin, Tag, Textarea } from '@arco-design/web-vue'
+import { Alert, Avatar, Breadcrumb, Button, Card, Empty, Form, Input, InputTag, List, Message, Modal, Pagination, Select, Spin, Tag, Textarea } from '@arco-design/web-vue'
 import '@arco-design/web-vue/dist/arco.css'
 import './style.css'
 import App from './App.vue'
@@ -28,6 +28,8 @@ createApp(App)
   .use(Empty)
   .use(Form)
   .use(Input)
+  // InputTag 与 Textarea 一样是独立组件，需要单独注册。
+  .use(InputTag)
   .use(List)
   .use(Modal)
   .use(Pagination)

@@ -24,6 +24,9 @@ function applyInteraction(post, state) {
             <a-tag v-if="post.is_featured" color="orange" size="small">精选</a-tag>
           </div>
           <h3><RouterLink :to="{ name: 'post', params: { id: post.id } }">{{ post.title }}</RouterLink></h3>
+          <div v-if="post.tags?.length" class="post-tags" aria-label="帖子标签">
+            <RouterLink v-for="tag in post.tags" :key="tag.id" class="post-tag" :to="{ name: 'home', query: { tag: tag.name } }">#{{ tag.name }}</RouterLink>
+          </div>
           <div class="post-meta">
             <RouterLink :to="{ name: 'user', params: { id: post.author.id } }">{{ post.author.username }}</RouterLink>
             <RouterLink class="post-board" :to="{ name: 'board', params: { slug: post.board.slug } }">{{ post.board.name }}</RouterLink>

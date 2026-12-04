@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getBoards } from '../api/forum'
+import { getBoards, getTags } from '../api/forum'
 import { useAsyncResource } from '../composables/useAsyncResource'
 import { readPage } from '../utils/display'
 import { IconApps, IconBook, IconCompass } from '@arco-design/web-vue/es/icon'
@@ -10,6 +10,13 @@ const route = useRoute()
 const router = useRouter()
 const page = computed(() => readPage(route.query.boards_page))
 const { data, error, loading, reload } = useAsyncResource(page, getBoards)
+// 标签与板块相互独立加载，标签失败不影响板块导航。
+const { data: tags, error: tagError, loading: tagLoading, reload: reloadTags } = useAsyncResource(null, () => getTags())
+
+function tagTarget(name) {
+  // 标签是跨板块的主题入口，统一回到社区首页并按标签筛选。
+  return { name: 'home', query: { tag: name } }
+}
 
 function boardTarget(slug) {
   // 切换板块时回到帖子第一页，保留板块导航所在页及当前页长。
@@ -49,6 +56,19 @@ function changePage(nextPage) {
         <a-empty v-else description="还没有板块" />
         <a-pagination v-if="data.count > 20" :total="data.count" :current="page" :page-size="20" simple size="small" @change="changePage" />
       </template>
+    </a-card>
+    <a-card class="sidebar-card sidebar-tags" title="热门标签">
+      <div v-if="tagLoading" class="sidebar-loading"><a-spin :loading="true" tip="加载标签" /></div>
+      <div v-else-if="tagError" class="inline-error" role="alert">
+        <p>标签暂时无法加载</p>
+        <a-button size="small" @click="reloadTags">重试</a-button>
+      </div>
+      <div v-else-if="tags?.results?.length" class="tag-cloud">
+        <RouterLink v-for="tag in tags.results" :key="tag.id" class="tag-chip" :to="tagTarget(tag.name)">
+          #{{ tag.name }}<span>{{ tag.post_count }}</span>
+        </RouterLink>
+      </div>
+      <a-empty v-else description="还没有标签" />
     </a-card>
     <div class="community-note"><span class="community-note-icon" aria-hidden="true"><IconBook /></span><h2>一起交流，共同成长</h2><p>分享学习中的收获，也欢迎提出你的疑问。友善表达，尊重彼此。</p></div>
   </aside>

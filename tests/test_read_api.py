@@ -138,9 +138,9 @@ def test_board_writes_remain_admin_only_for_every_role(client, post, author, adm
 
 
 def test_post_list_does_not_query_related_data_per_row(client, post, author, django_assert_num_queries):
-    """多条帖子仍只需要计数和列表两次查询。"""
+    """多条帖子仍只需要计数、列表和一次标签预取，不随帖子条数增加查询。"""
     Post.objects.bulk_create([Post(board=post.board, author=author, title=f'更多讨论 {i}', content='正文') for i in range(8)])
-    with django_assert_num_queries(2):
+    with django_assert_num_queries(3):
         response = client.get('/api/posts/')
     assert len(response.json()['results']) == 9
 

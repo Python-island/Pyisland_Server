@@ -3,7 +3,7 @@
 from django.contrib import admin
 from unfold.admin import ModelAdmin
 
-from .models import Board, Comment, Post, PostInteraction
+from .models import Board, Comment, Post, PostInteraction, Tag
 
 
 @admin.register(Board)
@@ -15,6 +15,15 @@ class BoardAdmin(ModelAdmin):
     readonly_fields = ('created_at',)
 
 
+@admin.register(Tag)
+class TagAdmin(ModelAdmin):
+    """标签随发帖自动创建；后台可改名或清理，帖子关联随之更新。"""
+
+    list_display = ('name', 'created_at')
+    search_fields = ('name',)
+    readonly_fields = ('created_at',)
+
+
 @admin.register(Post)
 class PostAdmin(ModelAdmin):
     """管理员可管理内容和推荐标记，浏览量由后续接口维护。"""
@@ -22,7 +31,7 @@ class PostAdmin(ModelAdmin):
     list_display = ('title', 'board', 'author', 'is_pinned', 'is_featured', 'view_count', 'created_at')
     list_filter = ('board', 'is_pinned', 'is_featured')
     search_fields = ('title', 'content', 'author__username')
-    autocomplete_fields = ('board', 'author')
+    autocomplete_fields = ('board', 'author', 'tags')
     list_select_related = ('board', 'author')
     readonly_fields = ('view_count', 'created_at', 'updated_at')
 

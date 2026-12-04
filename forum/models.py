@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator
 from django.db import models
+from django.db.models.functions import Lower
 
 
 class Board(models.Model):
@@ -26,6 +27,26 @@ class Board(models.Model):
         return self.name
 
 
+class Tag(models.Model):
+    """标签用于跨板块组织主题；名称不区分大小写唯一，展示时保留用户输入的大小写。"""
+
+    name = models.CharField('名称', max_length=30, unique=True)
+    created_at = models.DateTimeField('创建时间', auto_now_add=True)
+
+    class Meta:
+        verbose_name = '标签'
+        verbose_name_plural = '标签'
+        ordering = ('name', 'id')
+        constraints = [
+            # 数据库层再保证 Django、django 不能同时存在，避免仅靠前端去重。
+            models.UniqueConstraint(Lower('name'), name='tag_name_ci_unique'),
+        ]
+
+    def __str__(self):
+        """后台和下拉框直接显示标签名。"""
+        return self.name
+
+
 class Post(models.Model):
     """帖子只存储 Markdown 原文，渲染与消毒在后续展示阶段完成。"""
 
@@ -34,6 +55,8 @@ class Post(models.Model):
     # PROTECT 防止删除板块或用户时连带清空讨论；停用用户使用 is_active。
     board = models.ForeignKey(Board, on_delete=models.PROTECT, related_name='posts', verbose_name='所属板块')
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='posts', verbose_name='作者')
+    # 标签是跨板块的主题索引；删帖只解除关联，标签本身保留给其他帖子使用。
+    tags = models.ManyToManyField(Tag, blank=True, related_name='posts', verbose_name='标签')
     view_count = models.PositiveBigIntegerField('浏览量', default=0, editable=False)
     is_pinned = models.BooleanField('置顶', default=False)
     is_featured = models.BooleanField('加精', default=False)

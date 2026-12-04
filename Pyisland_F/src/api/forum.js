@@ -4,11 +4,15 @@ import api from './client'
 export const getBoards = (page, signal) =>
   api.get('boards/', { params: { page, page_size: 20 }, signal }).then(({ data }) => data)
 
+// 标签按使用次数排序；侧边栏只需要第一页，默认 10 条。
+export const getTags = (signal) =>
+  api.get('tags/', { signal }).then(({ data }) => data)
+
 export const getBoard = (slug, signal) =>
   api.get(`boards/${encodeURIComponent(slug)}/`, { signal }).then(({ data }) => data)
 
-export const getPosts = ({ board, q, author, favorited, page, pageSize }, signal) =>
-  api.get('posts/', { params: { board: board || undefined, q: q || undefined, author: author || undefined, favorited: favorited ? 1 : undefined, page, page_size: pageSize }, signal }).then(({ data }) => data)
+export const getPosts = ({ board, q, tag, author, favorited, page, pageSize }, signal) =>
+  api.get('posts/', { params: { board: board || undefined, q: q || undefined, tag: tag || undefined, author: author || undefined, favorited: favorited ? 1 : undefined, page, page_size: pageSize }, signal }).then(({ data }) => data)
 
 export const getPost = (id, signal) =>
   api.get(`posts/${encodeURIComponent(id)}/`, { signal }).then(({ data }) => data)

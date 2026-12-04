@@ -2,7 +2,7 @@
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import BooleanField, Count, Exists, F, OuterRef, Q, Value
+from django.db.models import BooleanField, Count, Exists, F, OuterRef, Prefetch, Q, Value
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotAuthenticated, ValidationError as DRFValidationError
@@ -11,12 +11,12 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.viewsets import ReadOnlyModelViewSet
 
-from .models import Board, Comment, Post, PostInteraction
+from .models import Board, Comment, Post, PostInteraction, Tag
 from .permissions import IsAuthorOrReadOnly
 from .serializers import (
     BoardSerializer, CommentSerializer, CommentWriteSerializer,
     PostDetailSerializer, PostListQuerySerializer, PostListSerializer, PostWriteSerializer,
-    PublicUserSerializer, UserCommentSerializer,
+    PublicUserSerializer, TagSerializer, UserCommentSerializer,
 )
 
 
@@ -36,7 +36,13 @@ class PostViewSet(CreateModelMixin, UpdateModelMixin, DestroyModelMixin, ReadOnl
 
     def get_queryset(self):
         """用关联查询和聚合计数避免每条帖子额外查询作者、板块、评论与互动数量。"""
-        queryset = Post.objects.select_related('author', 'board').annotate(
+        queryset = Post.objects.select_related('author', 'board')
+        if self.action != 'comments':
+            # 评论入口只借用帖子做归属校验，不序列化帖子，因此不做标签预取。
+            queryset = queryset.prefetch_related(
+                Prefetch('tags', queryset=Tag.objects.only('id', 'name')),
+            )
+        queryset = queryset.annotate(
             comment_count=Count('comments', distinct=True),
             like_count=Count('interactions', filter=Q(interactions__kind=PostInteraction.LIKE), distinct=True),
             favorite_count=Count('interactions', filter=Q(interactions__kind=PostInteraction.FAVORITE), distinct=True),
@@ -58,6 +64,10 @@ class PostViewSet(CreateModelMixin, UpdateModelMixin, DestroyModelMixin, ReadOnl
             if keyword:
                 # 标题和正文任一命中即可；icontains 参数化查询，不会拼接原始 SQL。
                 queryset = queryset.filter(Q(title__icontains=keyword) | Q(content__icontains=keyword))
+            tag_name = (parameters.validated_data.get('tag') or '').strip()
+            if tag_name:
+                # 标签筛选不区分大小写，与标签唯一约束保持一致。
+                queryset = queryset.filter(tags__name__iexact=tag_name)
             if parameters.validated_data.get('favorited'):
                 # 用 EXISTS 过滤而不是 JOIN，避免影响上面的点赞/收藏聚合计数。
                 if not self.request.user.is_authenticated:
@@ -100,20 +110,37 @@ class PostViewSet(CreateModelMixin, UpdateModelMixin, DestroyModelMixin, ReadOnl
         return Response(serializer.data)
 
     def perform_create(self, serializer):
-        """作者强制取登录用户；保存前显式执行模型校验，不依赖 ORM 的 save。"""
+        """作者强制取登录用户；标签在帖子保存后建立关联，失败不会留下半成品。"""
+        tag_names = serializer.validated_data.pop('tags', [])
         post = Post(author=self.request.user, **serializer.validated_data)
         self._run_model_validation(post)
         post.save()
+        self._sync_tags(post, tag_names)
         serializer.instance = post
 
     def perform_update(self, serializer):
-        """白名单不含作者和管理字段；先在内存实例上校验，通过后才写库。"""
+        """白名单不含作者和管理字段；标签可选，未提交时保持原有标签。"""
+        has_tags = 'tags' in serializer.validated_data
+        tag_names = serializer.validated_data.pop('tags', [])
         post = serializer.instance
         for field, value in serializer.validated_data.items():
             setattr(post, field, value)
         self._run_model_validation(post)
         post.save()
+        if has_tags:
+            self._sync_tags(post, tag_names)
         serializer.instance = post
+
+    @staticmethod
+    def _sync_tags(post, names):
+        """复用大小写不敏感的已有标签，新名称才创建；整体替换当前帖子的标签。"""
+        tags = []
+        for name in names:
+            tag = Tag.objects.filter(name__iexact=name).first()
+            if tag is None:
+                tag = Tag.objects.create(name=name)
+            tags.append(tag)
+        post.tags.set(tags)
 
     @staticmethod
     def _run_model_validation(instance):
@@ -199,6 +226,14 @@ class PostViewSet(CreateModelMixin, UpdateModelMixin, DestroyModelMixin, ReadOnl
         page = self.paginate_queryset(comments)
         serializer = CommentSerializer(page, many=True, context=self.get_serializer_context())
         return self.get_paginated_response(serializer.data)
+
+
+class TagViewSet(ReadOnlyModelViewSet):
+    """公开标签列表，按使用次数从多到少；标签新增只随发帖产生，不开放独立写接口。"""
+
+    queryset = Tag.objects.annotate(post_count=Count('posts')).order_by('-post_count', 'name', 'id')
+    serializer_class = TagSerializer
+    permission_classes = [AllowAny]
 
 
 class UserViewSet(ReadOnlyModelViewSet):

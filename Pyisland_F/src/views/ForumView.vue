@@ -12,9 +12,10 @@ const route = useRoute()
 const router = useRouter()
 const slug = computed(() => route.params.slug || '')
 const keyword = computed(() => (typeof route.query.q === 'string' ? route.query.q.trim() : ''))
+const tag = computed(() => (typeof route.query.tag === 'string' ? route.query.tag.trim() : ''))
 const page = computed(() => readPage(route.query.page))
 const pageSize = computed(() => readPage(route.query.page_size, 10, 50))
-const parameters = computed(() => ({ board: slug.value, q: keyword.value, page: page.value, pageSize: pageSize.value }))
+const parameters = computed(() => ({ board: slug.value, q: keyword.value, tag: tag.value, page: page.value, pageSize: pageSize.value }))
 const { data, error, loading, reload } = useAsyncResource(parameters, async (params, signal) => {
   // 先确认板块存在，让不存在的板块与真实空板块具有不同的展示状态。
   const board = params.board ? await getBoard(params.board, signal) : null
@@ -27,7 +28,9 @@ watch(keyword, (value) => { searchText.value = value })
 
 const title = computed(() => keyword.value
   ? `搜索“${keyword.value}”`
-  : data.value?.board?.name || (slug.value ? '板块讨论' : '最新讨论'))
+  : tag.value
+    ? `标签 #${tag.value}`
+    : data.value?.board?.name || (slug.value ? '板块讨论' : '最新讨论'))
 
 function submitSearch() {
   // 搜索从第一页开始；清空输入即回到当前板块的全部讨论。
@@ -58,8 +61,12 @@ function changePage(nextPage) {
         <a-breadcrumb-item><RouterLink to="/">社区首页</RouterLink></a-breadcrumb-item>
         <a-breadcrumb-item>{{ title }}</a-breadcrumb-item>
       </a-breadcrumb>
+      <a-breadcrumb v-else-if="tag" class="breadcrumbs">
+        <a-breadcrumb-item><RouterLink to="/">社区首页</RouterLink></a-breadcrumb-item>
+        <a-breadcrumb-item>{{ title }}</a-breadcrumb-item>
+      </a-breadcrumb>
       <a-card class="feed-card">
-        <template #title><div class="feed-heading"><h2>{{ title }}</h2><span v-if="data" class="secondary">共 {{ data.posts.count }} {{ keyword ? '个结果' : '个讨论' }}</span></div></template>
+        <template #title><div class="feed-heading"><h2>{{ title }}</h2><span v-if="data" class="secondary">共 {{ data.posts.count }} {{ keyword ? '个结果' : tag ? '篇讨论' : '个讨论' }}</span></div></template>
         <form class="feed-search" role="search" @submit.prevent="submitSearch">
           <a-input v-model="searchText" :max-length="100" allow-clear placeholder="搜索标题或正文" aria-label="搜索帖子" @clear="submitSearch" />
           <a-button html-type="submit" type="primary">搜索</a-button>

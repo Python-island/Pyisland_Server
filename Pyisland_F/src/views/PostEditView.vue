@@ -19,7 +19,7 @@ const loading = ref(true)
 const loadError = ref('')
 const forbidden = ref(false)
 const boards = ref([])
-const fields = reactive({ board: undefined, title: '', content: '' })
+const fields = reactive({ board: undefined, title: '', content: '', tags: [] })
 const message = ref('')
 // 编辑与预览共用同一份 Markdown 原文，切换不会提交或丢失内容。
 const previewing = ref(false)
@@ -46,6 +46,7 @@ async function loadInitialData() {
       fields.board = post.board.slug
       fields.title = post.title
       fields.content = post.content
+      fields.tags = post.tags.map((tag) => tag.name)
     }
   } catch (error) {
     loadError.value = error.response?.status === 404 ? '帖子不存在或已被删除。' : error.message
@@ -73,12 +74,34 @@ function showError(error) {
   }
 }
 
+function normalizeTags(values) {
+  // 与后端一致：去掉空白和开头 #，按大小写不敏感去重，空项丢弃。
+  const seen = new Set()
+  return (values || []).map((value) => String(value).trim().replace(/^#+/, '').trim())
+    .filter((value) => {
+      if (!value) return false
+      const key = value.toLowerCase()
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+}
+
 async function submit() {
   // 提交期间锁定按钮，避免网络慢时重复创建帖子。
   if (submitting.value) return
+  const tags = normalizeTags(fields.tags)
+  if (tags.length > 5) {
+    message.value = '最多添加 5 个标签。'
+    return
+  }
+  if (tags.some((tag) => tag.length > 30)) {
+    message.value = '单个标签不能超过 30 个字符。'
+    return
+  }
   submitting.value = true
   message.value = ''
-  const payload = { board: fields.board, title: fields.title.trim(), content: fields.content }
+  const payload = { board: fields.board, title: fields.title.trim(), content: fields.content, tags }
   try {
     if (editing.value) {
       const updated = await updatePost(postId.value, payload)
@@ -121,6 +144,10 @@ async function submit() {
           </a-form-item>
           <a-form-item field="title" label="标题" :validate-trigger="['input', 'blur']">
             <a-input v-model="fields.title" name="title" aria-label="标题" placeholder="用一句话概括你想讨论的内容" :max-length="200" show-word-limit />
+          </a-form-item>
+          <a-form-item field="tags" label="标签">
+            <a-input-tag v-model="fields.tags" allow-clear placeholder="输入标签后按回车，最多 5 个" aria-label="帖子标签" />
+            <p class="field-hint">标签用于跨板块聚合主题，单个不超过 30 个字符。</p>
           </a-form-item>
           <a-form-item field="content" label="正文" :validate-trigger="['input', 'blur']">
             <!-- 支持 Markdown；预览与详情页使用同一套消毒渲染，所见即所得。 -->

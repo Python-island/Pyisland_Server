@@ -106,6 +106,9 @@ async function submitComment() {
           </div>
           <div v-if="post.is_pinned || post.is_featured" class="post-flags"><a-tag v-if="post.is_pinned" color="arcoblue">置顶</a-tag><a-tag v-if="post.is_featured" color="orange">精选</a-tag></div>
           <h1 class="post-title">{{ post.title }}</h1>
+          <div v-if="post.tags?.length" class="post-tags" aria-label="帖子标签">
+            <RouterLink v-for="tag in post.tags" :key="tag.id" class="post-tag" :to="{ name: 'home', query: { tag: tag.name } }">#{{ tag.name }}</RouterLink>
+          </div>
           <div class="post-meta detail-meta">
             <RouterLink :to="{ name: 'user', params: { id: post.author.id } }" class="meta-author"><UserAvatar :user="post.author" :size="32" /><span>{{ post.author.username }}</span></RouterLink>
             <time :datetime="post.created_at">{{ formatDate(post.created_at) }}</time><span>{{ post.view_count }} 次浏览</span>

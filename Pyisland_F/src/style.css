@@ -109,8 +109,13 @@ h2 { font-size: 1.0625rem; line-height: 1.5; margin: 0 0 4px; }
 .board-count { flex-shrink: 0; font-size: .75rem; color: var(--text-muted); background: var(--line-soft); min-width: 22px; padding: 0 6px; border-radius: 5px; text-align: center; }
 .board-link.selected .board-count { color: var(--brand); background: var(--surface); }
 .all-posts { margin-bottom: 4px; }
-.community-note { margin-top: 18px; padding: 22px 20px; color: var(--text-muted); font-size: .8125rem; border: 1px solid var(--line); background: var(--surface); border-radius: var(--card-radius); }
-.community-note-icon { display: grid; place-items: center; width: 32px; height: 32px; margin-bottom: 14px; border-radius: 8px; background: var(--brand-soft); color: var(--brand); font-size: 18px; }
+.sidebar-tags { margin-top: 18px; }
+.tag-cloud { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 6px 4px; }
+.tag-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; background: var(--page-bg); color: var(--text-secondary); font-size: .75rem; text-decoration: none; }
+.tag-chip:hover { background: var(--brand-soft); color: var(--brand); }
+.tag-chip span { color: var(--text-muted); font-size: .6875rem; }
+.sidebar-tags .arco-empty { padding: 18px 0 10px; }
+.community-note { margin-top: 18px; padding: 22px 20px; color: var(--text-muted); font-size: .8125rem; border: 1px solid var(--line); background: var(--surface); border-radius: var(--card-radius); }.community-note-icon { display: grid; place-items: center; width: 32px; height: 32px; margin-bottom: 14px; border-radius: 8px; background: var(--brand-soft); color: var(--brand); font-size: 18px; }
 .community-note h2 { font-size: .875rem; color: var(--text); }
 .community-note p { margin: 8px 0 0; line-height: 1.85; }
 .feed-card .arco-card-body { padding: 0 24px; }
@@ -135,6 +140,9 @@ h2 { font-size: 1.0625rem; line-height: 1.5; margin: 0 0 4px; }
 .post-meta > * { max-width: 100%; }
 .post-meta a { color: var(--brand); text-decoration: none; }
 .post-board { padding: 1px 7px; background: var(--brand-wash); border-radius: 4px; }
+.post-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 10px; }
+.post-tag { padding: 1px 8px; border-radius: 4px; background: var(--brand-wash); color: var(--brand); font-size: .75rem; text-decoration: none; }
+.post-tag:hover { background: var(--brand-soft); }
 .post-counts { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; color: var(--text-muted); font-size: .75rem; }
 .post-counts > span { display: inline-flex; align-items: center; gap: 6px; }
 .post-counts .arco-icon { font-size: 15px; }
@@ -187,6 +195,7 @@ h2 { font-size: 1.0625rem; line-height: 1.5; margin: 0 0 4px; }
 /* 发帖与编辑页限制表单宽度，长文本输入与详情阅读保持相近的行宽。 */
 .editor-container { max-width: 880px; margin: 0 auto; }
 .editor-title { font-size: 1.5rem; margin-bottom: 20px; }
+.field-hint { margin: 6px 0 0; color: var(--text-muted); font-size: .75rem; line-height: 1.7; }
 .editor-error { margin-bottom: 18px; }
 .editor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 8px; }
 .editor-actions a { color: var(--text-muted); font-size: .875rem; text-decoration: none; }
