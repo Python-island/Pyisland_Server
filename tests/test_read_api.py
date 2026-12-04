@@ -146,12 +146,29 @@ def test_post_list_does_not_query_related_data_per_row(client, post, author, dja
 
 
 def test_comment_list_does_not_query_authors_per_row(client, post, author, django_assert_num_queries):
-    """帖子校验、评论总数和评论列表共三次查询，不随评论条数增加。"""
+    """帖子校验、顶级评论计数、评论列表和回复预取共四次查询，不随条数增加。"""
     for i in range(8):
-        Comment.objects.create(post=post, author=author, content=f'评论 {i}')
-    with django_assert_num_queries(3):
+        parent = Comment.objects.create(post=post, author=author, content=f'评论 {i}')
+        Comment.objects.create(post=post, author=author, content=f'回复 {i}', parent=parent)
+    with django_assert_num_queries(4):
         response = client.get(f'/api/posts/{post.pk}/comments/')
     assert len(response.json()['results']) == 8
+
+
+def test_comments_return_top_level_with_nested_replies(client, post, author):
+    """分页只统计顶级评论，二级回复嵌在父评论中并按时间排列。"""
+    first = Comment.objects.create(post=post, author=author, content='顶级一')
+    second = Comment.objects.create(post=post, author=author, content='顶级二')
+    Comment.objects.create(post=post, author=author, content='回复较早', parent=first)
+    Comment.objects.create(post=post, author=author, content='回复较晚', parent=first)
+    Comment.objects.create(post=post, author=author, content='另一条回复', parent=second)
+
+    data = client.get(f'/api/posts/{post.pk}/comments/').json()
+    assert data['count'] == 2
+    assert [item['id'] for item in data['results']] == [first.pk, second.pk]
+    assert [reply['content'] for reply in data['results'][0]['replies']] == ['回复较早', '回复较晚']
+    assert all(reply['parent_id'] == first.pk for reply in data['results'][0]['replies'])
+    assert data['results'][1]['replies'][0]['parent_id'] == second.pk
 
 
 def test_search_matches_title_and_content(client, board, author):

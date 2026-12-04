@@ -206,6 +206,15 @@ h2 { font-size: 1.0625rem; line-height: 1.5; margin: 0 0 4px; }
 .comment-body { flex: 1; min-width: 0; }
 .comment-content { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9375rem; line-height: 1.8; margin: 12px 0 0; }
 .reply-reference { margin-top: 10px; }
+/* 回复入口保持轻量，只有展开输入框时才占用较多纵向空间。 */
+.comment-tools { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.comment-tools .arco-btn-text { height: auto; padding: 0; color: var(--brand); font-size: .875rem; }
+.reply-list { margin-top: 14px; padding: 2px 0 2px 16px; border-left: 2px solid var(--line-soft); }
+.reply-row { gap: 10px; }
+.reply-row + .reply-row { margin-top: 10px; }
+.reply-content { margin-top: 6px; font-size: .9rem; }
+.reply-editor { margin-top: 14px; padding: 14px; background: #f7f8fa; border: 1px solid var(--line-soft); border-radius: 10px; }
+.reply-editor-hint { margin: 0 0 10px; color: var(--text-muted); font-size: .875rem; }
 
 /* 作者操作放在帖子卡片右上角，不与标题和元信息争抢视觉焦点。 */
 .post-actions { display: flex; justify-content: flex-end; gap: 10px; margin-bottom: 14px; }

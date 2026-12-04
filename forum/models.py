@@ -146,7 +146,7 @@ class Notification(models.Model):
 
 
 class Comment(models.Model):
-    """评论预留两级回复关系，前台楼中楼在后续阶段开放。"""
+    """评论支持两级结构：顶级评论可直接回复，二级回复不能再被回复。"""
 
     content = models.TextField('正文', max_length=10_000, validators=[MaxLengthValidator(10_000)])
     # 帖子删除后评论失去语境，因此随帖子级联删除；作者则受到保护。

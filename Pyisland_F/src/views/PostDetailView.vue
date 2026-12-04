@@ -28,6 +28,58 @@ const deleting = ref(false)
 const commentText = ref('')
 const commentSubmitting = ref(false)
 const commentFormError = ref('')
+// 楼中楼一次只展开一个回复框，避免多条评论同时出现多个输入区。
+const replyTarget = ref(null)
+const replyText = ref('')
+const replySubmitting = ref(false)
+const replyError = ref('')
+
+function errorMessage(requestError, field = 'content') {
+  // 400 字段错误就地显示；401 等由请求层统一处理登录跳转。
+  const data = requestError.response?.data
+  const value = data?.[field]
+  if (value) return Array.isArray(value) ? value.join(' ') : value
+  return requestError.message
+}
+
+function startReply(comment) {
+  if (!auth.isLoggedIn) {
+    router.push({ name: 'login', query: { redirect: route.fullPath } })
+    return
+  }
+  replyTarget.value = comment
+  replyText.value = ''
+  replyError.value = ''
+}
+
+function cancelReply() {
+  replyTarget.value = null
+  replyText.value = ''
+  replyError.value = ''
+}
+
+async function submitReply() {
+  if (replySubmitting.value || !replyTarget.value) return
+  const content = replyText.value.trim()
+  if (!content) {
+    replyError.value = '回复内容不能为空。'
+    return
+  }
+  replySubmitting.value = true
+  replyError.value = ''
+  try {
+    await createComment(id.value, content, replyTarget.value.id)
+    Message.success('回复已发表。')
+    post.value.comment_count += 1
+    cancelReply()
+    // 回复不改变顶级评论分页，留在当前页按时间顺序刷新即可。
+    reloadComments()
+  } catch (requestError) {
+    replyError.value = errorMessage(requestError, 'parent')
+  } finally {
+    replySubmitting.value = false
+  }
+}
 
 function applyInteraction(state) {
   // 只合并互动相关字段，正文、作者等详情数据保持服务端原值。
@@ -76,9 +128,7 @@ async function submitComment() {
     if (page.value === lastPage) reloadComments()
     else router.push({ query: { ...route.query, comments_page: lastPage === 1 ? undefined : String(lastPage) } })
   } catch (requestError) {
-    // 400 字段错误就地显示；401 等由请求层统一处理登录跳转。
-    const data = requestError.response?.data
-    commentFormError.value = data?.content ? (Array.isArray(data.content) ? data.content.join(' ') : data.content) : requestError.message
+    commentFormError.value = errorMessage(requestError)
   } finally {
     commentSubmitting.value = false
   }
@@ -130,7 +180,33 @@ async function submitComment() {
             <a-list-item v-for="(comment, index) in comments.results" :key="comment.id">
               <article class="comment-row">
                 <RouterLink :to="{ name: 'user', params: { id: comment.author.id } }"><UserAvatar :user="comment.author" :size="36" /></RouterLink>
-                <div class="comment-body"><div class="post-meta"><RouterLink :to="{ name: 'user', params: { id: comment.author.id } }"><strong>{{ comment.author.username }}</strong></RouterLink><time :datetime="comment.created_at" :title="formatDate(comment.created_at)">{{ formatRelativeTime(comment.created_at) }}</time><span>#{{ (page - 1) * pageSize + index + 1 }}</span></div><p v-if="comment.parent_id" class="secondary reply-reference">回复评论 #{{ comment.parent_id }}</p><p class="comment-content">{{ comment.content }}</p></div>
+                <div class="comment-body">
+                  <div class="post-meta"><RouterLink :to="{ name: 'user', params: { id: comment.author.id } }"><strong>{{ comment.author.username }}</strong></RouterLink><time :datetime="comment.created_at" :title="formatDate(comment.created_at)">{{ formatRelativeTime(comment.created_at) }}</time><span>#{{ (page - 1) * pageSize + index + 1 }}</span></div>
+                  <p class="comment-content">{{ comment.content }}</p>
+                  <div class="comment-tools">
+                    <a-button type="text" size="small" @click="startReply(comment)">回复</a-button>
+                    <span v-if="comment.replies.length" class="secondary">{{ comment.replies.length }} 条回复</span>
+                  </div>
+                  <!-- 二级回复直接嵌在父评论下方，不再继续嵌套第三层。 -->
+                  <div v-if="comment.replies.length" class="reply-list">
+                    <article v-for="reply in comment.replies" :key="reply.id" class="comment-row reply-row">
+                      <RouterLink :to="{ name: 'user', params: { id: reply.author.id } }"><UserAvatar :user="reply.author" :size="28" /></RouterLink>
+                      <div class="comment-body">
+                        <div class="post-meta"><RouterLink :to="{ name: 'user', params: { id: reply.author.id } }"><strong>{{ reply.author.username }}</strong></RouterLink><span class="secondary">回复 @{{ comment.author.username }}</span><time :datetime="reply.created_at" :title="formatDate(reply.created_at)">{{ formatRelativeTime(reply.created_at) }}</time></div>
+                        <p class="comment-content reply-content">{{ reply.content }}</p>
+                      </div>
+                    </article>
+                  </div>
+                  <div v-if="replyTarget?.id === comment.id" class="reply-editor">
+                    <p class="reply-editor-hint">回复 <strong>@{{ comment.author.username }}</strong></p>
+                    <a-alert v-if="replyError" type="error" class="comment-form-error" role="alert">{{ replyError }}</a-alert>
+                    <a-textarea v-model="replyText" :max-length="10000" :auto-size="{ minRows: 3, maxRows: 8 }" placeholder="写下你的回复…" aria-label="回复正文" />
+                    <div class="comment-editor-actions">
+                      <a-button size="small" @click="cancelReply">取消</a-button>
+                      <a-button type="primary" size="small" :loading="replySubmitting" @click="submitReply">发表回复</a-button>
+                    </div>
+                  </div>
+                </div>
               </article>
             </a-list-item>
           </a-list>

@@ -221,24 +221,35 @@ class PostViewSet(CreateModelMixin, UpdateModelMixin, DestroyModelMixin, ReadOnl
         if request.method.lower() == 'post':
             serializer = CommentWriteSerializer(data=request.data, context=self.get_serializer_context())
             serializer.is_valid(raise_exception=True)
+            # 父评论编号只用于定位同帖顶级评论；不存在或跨帖时给出字段错误。
+            parent_id = serializer.validated_data.pop('parent_id', None)
+            parent = None
+            if parent_id:
+                parent = Comment.objects.filter(pk=parent_id, post=post).first()
+                if parent is None:
+                    raise DRFValidationError({'parent': ['只能回复当前帖子下存在的评论。']})
             # 帖子来自网址、作者来自登录态，客户端无法指定这两个外键。
-            comment = Comment(post=post, author=request.user, **serializer.validated_data)
+            comment = Comment(post=post, author=request.user, parent=parent, **serializer.validated_data)
             try:
                 # 显式复用 Comment.clean 的空白内容与回复关系校验，禁止 bulk 绕过。
                 comment.full_clean()
             except DjangoValidationError as error:
                 raise DRFValidationError(error.message_dict) from error
             comment.save()
-            if post.author_id != request.user.id:
-                # 自己评论自己的帖子不产生通知；每条评论单独记一条。
+            # 回复只通知被回复的评论作者；顶级评论通知帖子作者。自己回复自己不通知。
+            recipient = parent.author if parent else post.author
+            if recipient.id != request.user.id:
                 Notification.objects.create(
-                    recipient=post.author, actor=request.user, post=post,
+                    recipient=recipient, actor=request.user, post=post,
                     comment=comment, kind=Notification.COMMENT,
                 )
             output = CommentSerializer(comment, context=self.get_serializer_context())
             return Response(output.data, status=status.HTTP_201_CREATED)
 
-        comments = Comment.objects.filter(post_id=post.pk).select_related('author').order_by('created_at', 'id')
+        # 分页只统计顶级评论，二级回复随父评论一次预取，避免出现回复被拆到下一页。
+        comments = Comment.objects.filter(post_id=post.pk, parent__isnull=True).select_related('author').prefetch_related(
+            Prefetch('replies', queryset=Comment.objects.select_related('author').order_by('created_at', 'id')),
+        ).order_by('created_at', 'id')
         page = self.paginate_queryset(comments)
         serializer = CommentSerializer(page, many=True, context=self.get_serializer_context())
         return self.get_paginated_response(serializer.data)

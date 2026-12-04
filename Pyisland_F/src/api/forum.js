@@ -37,8 +37,12 @@ export const updatePost = (id, payload) =>
 export const deletePost = (id) =>
   api.delete(`posts/${encodeURIComponent(id)}/`)
 
-export const createComment = (id, content) =>
-  api.post(`posts/${encodeURIComponent(id)}/comments/`, { content }).then(({ data }) => data)
+export const createComment = (id, content, parentId = null) =>
+  api.post(`posts/${encodeURIComponent(id)}/comments/`, {
+    content,
+    // 顶级评论不传 parent_id，保持旧请求体兼容。
+    ...(parentId ? { parent_id: parentId } : {}),
+  }).then(({ data }) => data)
 
 // 点赞与收藏都是切换语义，返回当前用户状态和最新计数，前端直接替换本地值。
 export const toggleLike = (id) =>

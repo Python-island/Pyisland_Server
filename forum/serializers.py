@@ -99,8 +99,8 @@ class PostDetailSerializer(PostListSerializer):
         read_only_fields = fields
 
 
-class CommentSerializer(serializers.ModelSerializer):
-    """评论先平铺展示，保留父评论编号供后续楼中楼功能使用。"""
+class ReplySerializer(serializers.ModelSerializer):
+    """二级回复只读展示；不再嵌套 replies，避免绕过两级限制。"""
 
     author = AuthorSerializer(read_only=True)
     parent_id = serializers.IntegerField(read_only=True, allow_null=True)
@@ -108,6 +108,19 @@ class CommentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Comment
         fields = ('id', 'content', 'author', 'parent_id', 'created_at')
+        read_only_fields = fields
+
+
+class CommentSerializer(serializers.ModelSerializer):
+    """顶级评论附带其二级回复；回复由视图预取，避免逐条查询。"""
+
+    author = AuthorSerializer(read_only=True)
+    parent_id = serializers.IntegerField(read_only=True, allow_null=True)
+    replies = ReplySerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Comment
+        fields = ('id', 'content', 'author', 'parent_id', 'replies', 'created_at')
         read_only_fields = fields
 
 
@@ -168,18 +181,18 @@ class PostWriteSerializer(serializers.ModelSerializer):
 
 
 class CommentWriteSerializer(serializers.ModelSerializer):
-    """评论写入只接收正文；作者与所属帖子由视图根据登录态和网址填入。"""
+    """评论写入只接收正文和可选父评论；作者与所属帖子由视图填入。
+
+    parent_id 只接收编号，是否存在、是否同帖以及层级限制由视图和
+    Comment.clean 共同校验，客户端无法指定其他外键。
+    """
+
+    parent_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, write_only=True)
 
     class Meta:
         model = Comment
-        fields = ('content',)
+        fields = ('content', 'parent_id')
         extra_kwargs = {'content': {'max_length': 10_000, 'trim_whitespace': False}}
-
-    def validate(self, attrs):
-        """楼中楼尚未开放，携带 parent 的请求明确报错，而不是被静默忽略。"""
-        if 'parent' in self.initial_data:
-            raise serializers.ValidationError({'parent': '当前版本暂不支持楼中楼回复。'})
-        return attrs
 
 
 class UserCommentSerializer(serializers.ModelSerializer):

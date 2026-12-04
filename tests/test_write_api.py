@@ -130,15 +130,15 @@ def test_authenticated_user_creates_comment_on_target_post(client, post, other_u
     comment = Comment.objects.get(pk=data['id'])
     assert comment.post_id == post.pk and comment.author_id == other_user.pk and comment.parent_id is None
     assert data['author'] == {'id': other_user.pk, 'username': other_user.username, 'avatar': None}
-    assert set(data) == {'id', 'content', 'author', 'parent_id', 'created_at'}
+    assert set(data) == {'id', 'content', 'author', 'parent_id', 'replies', 'created_at'}
 
 
-def test_comment_rejects_blank_content_and_parent_field(client, post, author):
-    """空白正文走模型校验；楼中楼未开放时携带 parent 明确拒绝且不写库。"""
+def test_comment_rejects_blank_content_and_unknown_parent(client, post, author):
+    """空白正文走模型校验；不存在的父评论明确报字段错误且不写库。"""
     login_as(client, author)
     blank = client.post(f'/api/posts/{post.pk}/comments/', {'content': '   '}, content_type='application/json')
     assert blank.status_code == 400 and 'content' in blank.json()
-    nested = client.post(f'/api/posts/{post.pk}/comments/', {'content': '想楼中楼', 'parent': 1},
+    nested = client.post(f'/api/posts/{post.pk}/comments/', {'content': '无效回复', 'parent_id': 999999},
                          content_type='application/json')
     assert nested.status_code == 400 and 'parent' in nested.json()
     assert Comment.objects.count() == 0
