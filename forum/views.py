@@ -7,16 +7,16 @@ from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotAuthenticated, ValidationError as DRFValidationError
 from rest_framework.mixins import CreateModelMixin, DestroyModelMixin, UpdateModelMixin
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.viewsets import ReadOnlyModelViewSet
 
-from .models import Board, Comment, Post, PostInteraction, Tag
+from .models import Board, Comment, Notification, Post, PostInteraction, Tag
 from .permissions import IsAuthorOrReadOnly
 from .serializers import (
     BoardSerializer, CommentSerializer, CommentWriteSerializer,
     PostDetailSerializer, PostListQuerySerializer, PostListSerializer, PostWriteSerializer,
-    PublicUserSerializer, TagSerializer, UserCommentSerializer,
+    NotificationSerializer, PublicUserSerializer, TagSerializer, UserCommentSerializer,
 )
 
 
@@ -190,8 +190,18 @@ class PostViewSet(CreateModelMixin, UpdateModelMixin, DestroyModelMixin, ReadOnl
         ).first()
         if interaction:
             interaction.delete()
+            if kind == PostInteraction.LIKE:
+                # 取消点赞时同步收回通知，避免接收人看到已经失效的互动。
+                Notification.objects.filter(
+                    recipient=post.author, actor=request.user, post=post, kind=Notification.LIKE,
+                ).delete()
         else:
             PostInteraction.objects.create(user=request.user, post=post, kind=kind)
+            if kind == PostInteraction.LIKE and post.author_id != request.user.id:
+                # 重复点赞切换后重新点赞只保留一条未读通知。
+                Notification.objects.get_or_create(
+                    recipient=post.author, actor=request.user, post=post, kind=Notification.LIKE,
+                )
         return Response(self._interaction_state(post, request.user))
 
     @staticmethod
@@ -219,6 +229,12 @@ class PostViewSet(CreateModelMixin, UpdateModelMixin, DestroyModelMixin, ReadOnl
             except DjangoValidationError as error:
                 raise DRFValidationError(error.message_dict) from error
             comment.save()
+            if post.author_id != request.user.id:
+                # 自己评论自己的帖子不产生通知；每条评论单独记一条。
+                Notification.objects.create(
+                    recipient=post.author, actor=request.user, post=post,
+                    comment=comment, kind=Notification.COMMENT,
+                )
             output = CommentSerializer(comment, context=self.get_serializer_context())
             return Response(output.data, status=status.HTTP_201_CREATED)
 
@@ -234,6 +250,38 @@ class TagViewSet(ReadOnlyModelViewSet):
     queryset = Tag.objects.annotate(post_count=Count('posts')).order_by('-post_count', 'name', 'id')
     serializer_class = TagSerializer
     permission_classes = [AllowAny]
+
+
+class NotificationViewSet(ReadOnlyModelViewSet):
+    """当前登录用户的通知；列表、未读数、单条已读和全部已读都在这里。"""
+
+    serializer_class = NotificationSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        """只允许读取发给自己的通知，并预取触发人和帖子，避免逐条查询。"""
+        return Notification.objects.filter(recipient=self.request.user).select_related('actor', 'post', 'comment')
+
+    @action(detail=False)
+    def unread_count(self, request, *args, **kwargs):
+        """导航栏轮询使用，只返回一个整数，避免拉取整页通知。"""
+        return Response({'count': self.get_queryset().filter(is_read=False).count()})
+
+    @action(detail=True, methods=['post'])
+    def read(self, request, *args, **kwargs):
+        """单条标记已读；重复点击幂等，同时回传剩余未读数。"""
+        notification = self.get_object()
+        if not notification.is_read:
+            notification.is_read = True
+            notification.save(update_fields=['is_read'])
+        count = self.get_queryset().filter(is_read=False).count()
+        return Response({'id': notification.pk, 'is_read': True, 'unread_count': count})
+
+    @action(detail=False, methods=['post'], url_path='read-all')
+    def read_all(self, request, *args, **kwargs):
+        """把当前用户所有未读通知一次性标为已读，返回本次影响条数。"""
+        marked = self.get_queryset().filter(is_read=False).update(is_read=True)
+        return Response({'marked': marked, 'unread_count': 0})
 
 
 class UserViewSet(ReadOnlyModelViewSet):

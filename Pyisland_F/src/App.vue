@@ -1,12 +1,24 @@
 <script setup>
+import { onMounted, onUnmounted, watch } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
-import { IconCompass } from '@arco-design/web-vue/es/icon'
+import { IconCompass, IconNotification } from '@arco-design/web-vue/es/icon'
 import { useAuthStore } from './stores/auth'
+import { useNotificationStore } from './stores/notifications'
 import UserAvatar from './components/UserAvatar.vue'
 
 const auth = useAuthStore()
+const notifications = useNotificationStore()
 const router = useRouter()
+let notificationTimer
+
+// 原型阶段用 60 秒轮询未读数；登录状态变化时立即刷新，退出时清零。
+onMounted(() => {
+  notifications.refresh()
+  notificationTimer = setInterval(() => notifications.refresh(), 60000)
+})
+onUnmounted(() => clearInterval(notificationTimer))
+watch(() => auth.isLoggedIn, () => notifications.refresh())
 async function logout() {
   try { await auth.logout() }
   catch { Message.warning('本机已退出，但服务端撤销失败，原令牌将按有效期过期。') }
@@ -28,6 +40,11 @@ async function logout() {
         <template v-if="auth.isLoggedIn">
           <RouterLink class="nav-write" :to="{ name: 'post-create' }">写帖子</RouterLink>
           <RouterLink class="nav-favorites" :to="{ name: 'favorites' }">我的收藏</RouterLink>
+          <RouterLink class="nav-notifications" :to="{ name: 'notifications' }" aria-label="通知">
+            <a-badge :count="notifications.unread" :max-count="99">
+              <span class="notification-bell"><IconNotification aria-hidden="true" /></span>
+            </a-badge>
+          </RouterLink>
           <RouterLink class="nav-account" to="/account">
             <UserAvatar :user="auth.user" :size="28" />
             <span>{{ auth.user.username }}</span>

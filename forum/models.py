@@ -111,6 +111,40 @@ class PostInteraction(models.Model):
         return f'{self.user} {self.get_kind_display()} {self.post_id}'
 
 
+class Notification(models.Model):
+    """站内通知：评论或点赞触发，接收人只会看到发给自己的记录。"""
+
+    COMMENT = 'comment'
+    LIKE = 'like'
+    KIND_CHOICES = [(COMMENT, '评论'), (LIKE, '点赞')]
+
+    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notifications', verbose_name='接收人')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='sent_notifications', verbose_name='触发人')
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='notifications', verbose_name='帖子')
+    # 评论被删除后通知仍保留帖子语境，只把评论摘要置空。
+    comment = models.ForeignKey('Comment', on_delete=models.SET_NULL, null=True, blank=True, related_name='notifications', verbose_name='评论')
+    kind = models.CharField('类型', max_length=10, choices=KIND_CHOICES)
+    is_read = models.BooleanField('已读', default=False)
+    created_at = models.DateTimeField('创建时间', auto_now_add=True)
+
+    class Meta:
+        verbose_name = '通知'
+        verbose_name_plural = '通知'
+        ordering = ('-created_at', '-id')
+        indexes = [models.Index(fields=('recipient', 'is_read', '-created_at'), name='notification_recipient_idx')]
+        constraints = [
+            # 同一个人对同一帖子的点赞只保留一条通知；评论按条记录，不加此约束。
+            models.UniqueConstraint(
+                fields=('recipient', 'actor', 'post', 'kind'),
+                condition=models.Q(kind='like'), name='notification_like_unique',
+            ),
+        ]
+
+    def __str__(self):
+        """后台显示接收人与通知类型。"""
+        return f'{self.recipient} <- {self.actor} {self.get_kind_display()}'
+
+
 class Comment(models.Model):
     """评论预留两级回复关系，前台楼中楼在后续阶段开放。"""
 

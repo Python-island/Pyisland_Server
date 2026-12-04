@@ -46,3 +46,16 @@ export const toggleLike = (id) =>
 
 export const toggleFavorite = (id) =>
   api.post(`posts/${encodeURIComponent(id)}/favorite/`).then(({ data }) => data)
+
+// 通知接口全部要求登录；未读数轮询使用 quiet，避免网络抖动时反复弹出全局错误。
+export const getNotifications = ({ page, pageSize }, signal) =>
+  api.get('notifications/', { params: { page, page_size: pageSize }, signal }).then(({ data }) => data)
+
+export const getUnreadNotificationCount = (signal) =>
+  api.get('notifications/unread_count/', { signal, quiet: true }).then(({ data }) => data)
+
+export const markNotificationRead = (id) =>
+  api.post(`notifications/${encodeURIComponent(id)}/read/`).then(({ data }) => data)
+
+export const markAllNotificationsRead = () =>
+  api.post('notifications/read-all/').then(({ data }) => data)

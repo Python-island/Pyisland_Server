@@ -1,6 +1,6 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import { Alert, Avatar, Breadcrumb, Button, Card, Empty, Form, Input, InputTag, List, Message, Modal, Pagination, Select, Spin, Tag, Textarea } from '@arco-design/web-vue'
+import { Alert, Avatar, Badge, Breadcrumb, Button, Card, Empty, Form, Input, InputTag, List, Message, Modal, Pagination, Select, Spin, Tag, Textarea } from '@arco-design/web-vue'
 import '@arco-design/web-vue/dist/arco.css'
 import './style.css'
 import App from './App.vue'
@@ -22,6 +22,7 @@ createApp(App)
   .use(router)
   .use(Alert)
   .use(Avatar)
+  .use(Badge)
   .use(Breadcrumb)
   .use(Button)
   .use(Card)

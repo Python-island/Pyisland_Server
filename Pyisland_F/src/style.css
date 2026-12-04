@@ -80,6 +80,9 @@ h2 { font-size: 1.0625rem; line-height: 1.5; margin: 0 0 4px; }
 .nav-write:hover { color: #fff; background: var(--brand); }
 .nav-account { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .nav-account > span:last-child { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-notifications { display: inline-flex; align-items: center; }
+.notification-bell { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--text-secondary); font-size: 18px; }
+.nav-notifications:hover .notification-bell { background: var(--brand-soft); color: var(--brand); }
 .page-container { flex: 1; width: 100%; max-width: 1184px; margin: 0 auto; padding: 32px 24px 40px; }
 .site-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; text-align: center; color: var(--text-muted); padding: 24px; font-size: .8125rem; }
 
@@ -161,6 +164,22 @@ h2 { font-size: 1.0625rem; line-height: 1.5; margin: 0 0 4px; }
 .favorites-card .arco-card-body { padding: 0 24px; }
 .favorites-card .arco-card-header { height: auto; padding: 20px 24px; border-bottom-color: var(--line-soft); }
 .favorites-card .arco-empty { padding: 48px 16px; }
+
+/* 通知列表用左侧状态点区分未读，正文保持与帖子列表一致的轻量排版。 */
+.notifications-container { max-width: 880px; margin: 0 auto; }
+.notifications-card .arco-card-body { padding: 0 24px; }
+.notifications-card .arco-card-header { height: auto; padding: 20px 24px; border-bottom-color: var(--line-soft); }
+.notification-list .arco-list-item { padding: 20px 0; border-bottom-color: var(--line-soft); }
+.notification-row { display: flex; align-items: flex-start; gap: 12px; width: 100%; }
+.unread-dot { flex-shrink: 0; width: 7px; height: 7px; margin-top: 15px; border-radius: 50%; background: transparent; }
+.unread-dot.visible { background: var(--brand); }
+.notification-body { flex: 1; min-width: 0; }
+.notification-text { margin: 0; color: var(--text-secondary); font-size: .875rem; line-height: 1.8; overflow-wrap: anywhere; }
+.notification-text a { color: var(--text); text-decoration: none; font-weight: 500; }
+.notification-text a:hover { color: var(--brand); }
+.notification-excerpt { margin: 8px 0 0; padding-left: 10px; border-left: 2px solid var(--line); color: var(--text-muted); font-size: .8125rem; line-height: 1.8; overflow-wrap: anywhere; }
+.notification-meta { margin-top: 8px; }
+.notifications-card .arco-empty { padding: 48px 16px; }
 .post-flags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .post-flags .arco-tag { font-size: .75rem; border-radius: 4px; }
 .pagination-wrap { display: flex; justify-content: flex-end; padding: 18px 0; border-top: 1px solid var(--line-soft); }

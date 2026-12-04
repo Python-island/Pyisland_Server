@@ -3,7 +3,7 @@
 from django.contrib import admin
 from unfold.admin import ModelAdmin
 
-from .models import Board, Comment, Post, PostInteraction, Tag
+from .models import Board, Comment, Notification, Post, PostInteraction, Tag
 
 
 @admin.register(Board)
@@ -49,6 +49,22 @@ class PostInteractionAdmin(ModelAdmin):
 
     def has_add_permission(self, request):
         """互动记录只能由用户操作产生，后台不手工新增。"""
+        return False
+
+
+@admin.register(Notification)
+class NotificationAdmin(ModelAdmin):
+    """通知由业务动作产生，后台只读查看，不手工新增或修改。"""
+
+    list_display = ('recipient', 'actor', 'kind', 'post', 'is_read', 'created_at')
+    list_filter = ('kind', 'is_read')
+    search_fields = ('recipient__username', 'actor__username', 'post__title')
+    autocomplete_fields = ('recipient', 'actor', 'post', 'comment')
+    list_select_related = ('recipient', 'actor', 'post')
+    readonly_fields = ('recipient', 'actor', 'post', 'comment', 'kind', 'is_read', 'created_at')
+
+    def has_add_permission(self, request):
+        """通知只能由评论或点赞触发。"""
         return False
 
 

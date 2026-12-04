@@ -3,7 +3,7 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
-from .models import Board, Comment, Post, Tag
+from .models import Board, Comment, Notification, Post, Tag
 
 
 class AuthorSerializer(serializers.ModelSerializer):
@@ -191,3 +191,21 @@ class UserCommentSerializer(serializers.ModelSerializer):
         model = Comment
         fields = ('id', 'content', 'post_id', 'post_title', 'created_at')
         read_only_fields = fields
+
+
+class NotificationSerializer(serializers.ModelSerializer):
+    """通知只暴露触发人公开身份、帖子标题和评论摘要，不泄露接收人账号资料。"""
+
+    actor = AuthorSerializer(read_only=True)
+    post_id = serializers.IntegerField(read_only=True)
+    post_title = serializers.CharField(source='post.title', read_only=True)
+    comment_excerpt = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Notification
+        fields = ('id', 'kind', 'actor', 'post_id', 'post_title', 'comment_excerpt', 'is_read', 'created_at')
+        read_only_fields = fields
+
+    def get_comment_excerpt(self, obj):
+        """评论通知显示前 60 个字符；评论已删除或点赞通知返回空字符串。"""
+        return (obj.comment.content[:60] if obj.comment else '')
