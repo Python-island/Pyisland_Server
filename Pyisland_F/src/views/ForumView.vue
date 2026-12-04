@@ -47,10 +47,10 @@ function changePage(nextPage) {
 <template>
   <section class="forum-welcome">
     <div class="forum-welcome-copy">
-      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>PYISLAND COMMUNITY</p>
-      <h1>让每一点<span>发现</span>，都有回应。</h1>
-      <p class="intro">找到感兴趣的话题，和大家一起聊聊新的想法。</p>
-      <div class="welcome-topics" aria-label="社区理念"><span>交流</span><span>分享</span><span>共同成长</span></div>
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>此页面由Pyisland server提供支持</p>
+      <h1>Eisland<span>27.0.3</span>正式发布,主进程低至18MB</h1>
+      <p class="intro">Developed by JNTMTMTM</p>
+      <div class="welcome-topics" aria-label="社区理念"><span>Pyisland</span><span>Cisland</span><span>Eisland</span></div>
     </div>
     <CommunityArtwork />
   </section>
