@@ -138,6 +138,21 @@ h2 { font-size: 1.0625rem; line-height: 1.5; margin: 0 0 4px; }
 .post-counts { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; color: var(--text-muted); font-size: .75rem; }
 .post-counts > span { display: inline-flex; align-items: center; gap: 6px; }
 .post-counts .arco-icon { font-size: 15px; }
+
+/* 点赞与收藏保持轻量文字按钮，激活后只改变图标与主色，不抢标题焦点。 */
+.post-interactions { display: inline-flex; align-items: center; gap: 2px; }
+.reaction-button { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 0; border-radius: 5px; background: transparent; color: var(--text-muted); font: inherit; font-size: .75rem; line-height: 1.6; cursor: pointer; transition: background-color .15s, color .15s; }
+.reaction-button:hover { background: var(--page-bg); color: var(--brand); }
+.reaction-button.active { color: var(--brand); font-weight: 600; }
+.reaction-button:disabled { opacity: .6; cursor: progress; }
+.post-interactions.is-large { gap: 10px; }
+.post-interactions.is-large .reaction-button { padding: 6px 12px; background: var(--page-bg); font-size: .875rem; }
+.post-interactions.is-large .reaction-button:hover { background: var(--brand-soft); }
+.detail-interactions { margin-top: 16px; }
+.favorites-container { max-width: 880px; margin: 0 auto; }
+.favorites-card .arco-card-body { padding: 0 24px; }
+.favorites-card .arco-card-header { height: auto; padding: 20px 24px; border-bottom-color: var(--line-soft); }
+.favorites-card .arco-empty { padding: 48px 16px; }
 .post-flags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .post-flags .arco-tag { font-size: .75rem; border-radius: 4px; }
 .pagination-wrap { display: flex; justify-content: flex-end; padding: 18px 0; border-top: 1px solid var(--line-soft); }

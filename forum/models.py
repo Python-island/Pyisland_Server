@@ -62,6 +62,32 @@ class Post(models.Model):
             raise ValidationError(errors)
 
 
+class PostInteraction(models.Model):
+    """点赞与收藏共用一张表，用 kind 区分；唯一约束保证一人一帖同一行为只有一条记录。"""
+
+    LIKE = 'like'
+    FAVORITE = 'favorite'
+    KIND_CHOICES = [(LIKE, '点赞'), (FAVORITE, '收藏')]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='post_interactions', verbose_name='用户')
+    post = models.ForeignKey('Post', on_delete=models.CASCADE, related_name='interactions', verbose_name='帖子')
+    kind = models.CharField('类型', max_length=10, choices=KIND_CHOICES)
+    created_at = models.DateTimeField('创建时间', auto_now_add=True)
+
+    class Meta:
+        verbose_name = '帖子互动'
+        verbose_name_plural = '帖子互动'
+        ordering = ('-created_at', '-id')
+        constraints = [
+            models.UniqueConstraint(fields=('user', 'post', 'kind'), name='post_interaction_unique'),
+        ]
+        indexes = [models.Index(fields=('user', 'kind', '-created_at'), name='interaction_user_kind_idx')]
+
+    def __str__(self):
+        """后台显示互动类型与目标，便于排查重复记录。"""
+        return f'{self.user} {self.get_kind_display()} {self.post_id}'
+
+
 class Comment(models.Model):
     """评论预留两级回复关系，前台楼中楼在后续阶段开放。"""
 

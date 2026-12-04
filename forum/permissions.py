@@ -18,7 +18,7 @@ class IsAuthorOrReadOnly(BasePermission):
         return bool(request.user and request.user.is_authenticated)
 
     def has_object_permission(self, request, view, obj):
-        """评论创建作用于帖子资源，不要求访问者是帖子作者；其余写操作校验归属。"""
-        if request.method in SAFE_METHODS or view.action == 'comments':
+        """评论、点赞和收藏作用于帖子资源，不要求访问者是帖子作者；其余写操作校验归属。"""
+        if request.method in SAFE_METHODS or view.action in ('comments', 'like', 'favorite'):
             return True
         return obj.author_id == getattr(request.user, 'id', None)

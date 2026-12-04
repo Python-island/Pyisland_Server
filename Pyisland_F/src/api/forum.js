@@ -7,8 +7,8 @@ export const getBoards = (page, signal) =>
 export const getBoard = (slug, signal) =>
   api.get(`boards/${encodeURIComponent(slug)}/`, { signal }).then(({ data }) => data)
 
-export const getPosts = ({ board, q, author, page, pageSize }, signal) =>
-  api.get('posts/', { params: { board: board || undefined, q: q || undefined, author: author || undefined, page, page_size: pageSize }, signal }).then(({ data }) => data)
+export const getPosts = ({ board, q, author, favorited, page, pageSize }, signal) =>
+  api.get('posts/', { params: { board: board || undefined, q: q || undefined, author: author || undefined, favorited: favorited ? 1 : undefined, page, page_size: pageSize }, signal }).then(({ data }) => data)
 
 export const getPost = (id, signal) =>
   api.get(`posts/${encodeURIComponent(id)}/`, { signal }).then(({ data }) => data)
@@ -35,3 +35,10 @@ export const deletePost = (id) =>
 
 export const createComment = (id, content) =>
   api.post(`posts/${encodeURIComponent(id)}/comments/`, { content }).then(({ data }) => data)
+
+// 点赞与收藏都是切换语义，返回当前用户状态和最新计数，前端直接替换本地值。
+export const toggleLike = (id) =>
+  api.post(`posts/${encodeURIComponent(id)}/like/`).then(({ data }) => data)
+
+export const toggleFavorite = (id) =>
+  api.post(`posts/${encodeURIComponent(id)}/favorite/`).then(({ data }) => data)

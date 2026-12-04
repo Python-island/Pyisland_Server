@@ -2,9 +2,15 @@
 import { formatDate, formatRelativeTime } from '../utils/display'
 import { IconEye, IconMessage } from '@arco-design/web-vue/es/icon'
 import UserAvatar from './UserAvatar.vue'
+import PostInteractions from './PostInteractions.vue'
 
 // 只负责展示；筛选、分页和请求状态由上层页面管理。
 defineProps({ posts: { type: Array, required: true } })
+
+function applyInteraction(post, state) {
+  // 服务端返回四项状态，直接合并即可保持计数与个人标记一致。
+  Object.assign(post, state)
+}
 </script>
 
 <template>
@@ -22,6 +28,7 @@ defineProps({ posts: { type: Array, required: true } })
             <RouterLink :to="{ name: 'user', params: { id: post.author.id } }">{{ post.author.username }}</RouterLink>
             <RouterLink class="post-board" :to="{ name: 'board', params: { slug: post.board.slug } }">{{ post.board.name }}</RouterLink>
             <time :datetime="post.created_at" :title="formatDate(post.created_at)">{{ formatRelativeTime(post.created_at) }}</time>
+            <PostInteractions :post="post" @change="(state) => applyInteraction(post, state)" />
           </div>
         </div>
         <div class="post-counts"><span><IconMessage aria-hidden="true" />{{ post.comment_count }} 条评论</span><span><IconEye aria-hidden="true" />{{ post.view_count }} 次浏览</span></div>

@@ -8,6 +8,7 @@ import { useAuthStore } from '../stores/auth'
 import { formatDate, formatRelativeTime, readPage } from '../utils/display'
 import MarkdownContent from '../components/MarkdownContent.vue'
 import UserAvatar from '../components/UserAvatar.vue'
+import PostInteractions from '../components/PostInteractions.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -27,6 +28,11 @@ const deleting = ref(false)
 const commentText = ref('')
 const commentSubmitting = ref(false)
 const commentFormError = ref('')
+
+function applyInteraction(state) {
+  // 只合并互动相关字段，正文、作者等详情数据保持服务端原值。
+  if (post.value) Object.assign(post.value, state)
+}
 
 function changePage(nextPage) {
   router.push({ query: { ...route.query, comments_page: nextPage === 1 ? undefined : String(nextPage) } })
@@ -104,6 +110,7 @@ async function submitComment() {
             <RouterLink :to="{ name: 'user', params: { id: post.author.id } }" class="meta-author"><UserAvatar :user="post.author" :size="32" /><span>{{ post.author.username }}</span></RouterLink>
             <time :datetime="post.created_at">{{ formatDate(post.created_at) }}</time><span>{{ post.view_count }} 次浏览</span>
           </div>
+          <PostInteractions :post="post" large class="detail-interactions" @change="applyInteraction" />
           <!-- 正文由 Markdown 渲染并经 DOMPurify 消毒；原始内容仍以纯文本存库。 -->
           <MarkdownContent class="post-content" :source="post.content" />
         </article>

@@ -55,11 +55,17 @@ class PostListSerializer(serializers.ModelSerializer):
     author = AuthorSerializer(read_only=True)
     board = BoardReferenceSerializer(read_only=True)
     comment_count = serializers.IntegerField(read_only=True)
+    # 点赞/收藏总数由视图聚合；is_liked/is_favorited 按当前登录用户计算。
+    like_count = serializers.IntegerField(read_only=True)
+    favorite_count = serializers.IntegerField(read_only=True)
+    is_liked = serializers.BooleanField(read_only=True)
+    is_favorited = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Post
         fields = (
             'id', 'title', 'author', 'board', 'view_count', 'comment_count',
+            'like_count', 'favorite_count', 'is_liked', 'is_favorited',
             'is_pinned', 'is_featured', 'created_at', 'updated_at',
         )
         read_only_fields = fields
@@ -89,12 +95,13 @@ class PostListQuerySerializer(serializers.Serializer):
     """校验筛选参数；板块通过稳定的 slug 筛选，不接受任意 ORM 条件。
 
     q 只用于标题和正文的包含匹配，长度受限避免超长查询串拖慢数据库；
-    author 按用户公开编号筛选，用于个人主页的帖子列表。
+    author 按用户公开编号筛选，用于个人主页的帖子列表；favorited 只返回当前登录用户收藏的帖子。
     """
 
     board = serializers.SlugField(required=False, max_length=80)
     q = serializers.CharField(required=False, allow_blank=True, max_length=100)
     author = serializers.IntegerField(required=False, min_value=1)
+    favorited = serializers.BooleanField(required=False)
 
 
 class PostWriteSerializer(serializers.ModelSerializer):

@@ -3,7 +3,7 @@
 from django.contrib import admin
 from unfold.admin import ModelAdmin
 
-from .models import Board, Comment, Post
+from .models import Board, Comment, Post, PostInteraction
 
 
 @admin.register(Board)
@@ -25,6 +25,22 @@ class PostAdmin(ModelAdmin):
     autocomplete_fields = ('board', 'author')
     list_select_related = ('board', 'author')
     readonly_fields = ('view_count', 'created_at', 'updated_at')
+
+
+@admin.register(PostInteraction)
+class PostInteractionAdmin(ModelAdmin):
+    """只读查看点赞与收藏记录，人工排查异常数据；写入仍走论坛接口。"""
+
+    list_display = ('user', 'post', 'kind', 'created_at')
+    list_filter = ('kind',)
+    search_fields = ('user__username', 'post__title')
+    autocomplete_fields = ('user', 'post')
+    list_select_related = ('user', 'post')
+    readonly_fields = ('user', 'post', 'kind', 'created_at')
+
+    def has_add_permission(self, request):
+        """互动记录只能由用户操作产生，后台不手工新增。"""
+        return False
 
 
 @admin.register(Comment)

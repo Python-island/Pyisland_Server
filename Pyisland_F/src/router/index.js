@@ -7,6 +7,7 @@ import NotFoundView from '../views/NotFoundView.vue'
 import AuthView from '../views/AuthView.vue'
 import AccountView from '../views/AccountView.vue'
 import UserProfileView from '../views/UserProfileView.vue'
+import FavoritesView from '../views/FavoritesView.vue'
 import { useAuthStore } from '../stores/auth'
 import { safeReturnPath } from '../auth/redirect'
 
@@ -20,6 +21,7 @@ const router = createRouter({
     { path: '/posts/:id(\\d+)/edit', name: 'post-edit', component: PostEditView, meta: { requiresAuth: true } },
     { path: '/posts/:id(\\d+)', name: 'post', component: PostDetailView },
     { path: '/users/:id(\\d+)', name: 'user', component: UserProfileView },
+    { path: '/favorites', name: 'favorites', component: FavoritesView, meta: { requiresAuth: true } },
     { path: '/status', name: 'status', component: StatusView },
     { path: '/login', name: 'login', component: AuthView, meta: { guestOnly: true } },
     { path: '/register', name: 'register', component: AuthView, meta: { guestOnly: true } },

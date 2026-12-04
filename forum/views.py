@@ -2,16 +2,16 @@
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Count, F, Q
+from django.db.models import BooleanField, Count, Exists, F, OuterRef, Q, Value
 from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError as DRFValidationError
+from rest_framework.exceptions import NotAuthenticated, ValidationError as DRFValidationError
 from rest_framework.mixins import CreateModelMixin, DestroyModelMixin, UpdateModelMixin
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.viewsets import ReadOnlyModelViewSet
 
-from .models import Board, Comment, Post
+from .models import Board, Comment, Post, PostInteraction
 from .permissions import IsAuthorOrReadOnly
 from .serializers import (
     BoardSerializer, CommentSerializer, CommentWriteSerializer,
@@ -35,10 +35,13 @@ class PostViewSet(CreateModelMixin, UpdateModelMixin, DestroyModelMixin, ReadOnl
     permission_classes = [IsAuthorOrReadOnly]
 
     def get_queryset(self):
-        """用关联查询和聚合计数避免每条帖子额外查询作者、板块与评论数。"""
+        """用关联查询和聚合计数避免每条帖子额外查询作者、板块、评论与互动数量。"""
         queryset = Post.objects.select_related('author', 'board').annotate(
-            comment_count=Count('comments'),
+            comment_count=Count('comments', distinct=True),
+            like_count=Count('interactions', filter=Q(interactions__kind=PostInteraction.LIKE), distinct=True),
+            favorite_count=Count('interactions', filter=Q(interactions__kind=PostInteraction.FAVORITE), distinct=True),
         ).order_by('-is_pinned', '-created_at', '-id')
+        queryset = self._annotate_personal_state(queryset)
         if self.action in ('list', 'comments'):
             # 列表和评论入口都不需要读取可能很长的帖子正文。
             queryset = queryset.defer('content')
@@ -55,7 +58,31 @@ class PostViewSet(CreateModelMixin, UpdateModelMixin, DestroyModelMixin, ReadOnl
             if keyword:
                 # 标题和正文任一命中即可；icontains 参数化查询，不会拼接原始 SQL。
                 queryset = queryset.filter(Q(title__icontains=keyword) | Q(content__icontains=keyword))
+            if parameters.validated_data.get('favorited'):
+                # 用 EXISTS 过滤而不是 JOIN，避免影响上面的点赞/收藏聚合计数。
+                if not self.request.user.is_authenticated:
+                    raise NotAuthenticated('登录后才能查看收藏。')
+                queryset = queryset.filter(Exists(PostInteraction.objects.filter(
+                    post_id=OuterRef('pk'), user=self.request.user, kind=PostInteraction.FAVORITE,
+                )))
         return queryset
+
+    def _annotate_personal_state(self, queryset):
+        """当前用户是否已点赞/收藏；匿名请求统一为 False，不暴露任何个人状态。"""
+        user = self.request.user
+        if user.is_authenticated:
+            return queryset.annotate(
+                is_liked=Exists(PostInteraction.objects.filter(
+                    post_id=OuterRef('pk'), user=user, kind=PostInteraction.LIKE,
+                )),
+                is_favorited=Exists(PostInteraction.objects.filter(
+                    post_id=OuterRef('pk'), user=user, kind=PostInteraction.FAVORITE,
+                )),
+            )
+        return queryset.annotate(
+            is_liked=Value(False, output_field=BooleanField()),
+            is_favorited=Value(False, output_field=BooleanField()),
+        )
 
     def get_serializer_class(self):
         """读契约与写契约分离：写入用白名单序列化器，输出仍回到公开字段结构。"""
@@ -117,6 +144,38 @@ class PostViewSet(CreateModelMixin, UpdateModelMixin, DestroyModelMixin, ReadOnl
         serializer.is_valid(raise_exception=True)
         self.perform_update(serializer)
         return self._detail_response(serializer.instance, status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'])
+    def like(self, request, *args, **kwargs):
+        """点赞切换：已有记录则取消；返回当前用户状态与最新计数，供前端直接替换。"""
+        return self._toggle_interaction(request, PostInteraction.LIKE)
+
+    @action(detail=True, methods=['post'])
+    def favorite(self, request, *args, **kwargs):
+        """收藏切换；收藏列表通过 `GET /api/posts/?favorited=1` 读取当前用户数据。"""
+        return self._toggle_interaction(request, PostInteraction.FAVORITE)
+
+    def _toggle_interaction(self, request, kind):
+        """统一处理点赞与收藏；唯一约束保证重复记录不会累积。"""
+        post = self.get_object()
+        interaction = PostInteraction.objects.filter(
+            user=request.user, post=post, kind=kind,
+        ).first()
+        if interaction:
+            interaction.delete()
+        else:
+            PostInteraction.objects.create(user=request.user, post=post, kind=kind)
+        return Response(self._interaction_state(post, request.user))
+
+    @staticmethod
+    def _interaction_state(post, user):
+        """只回四种状态字段，前端无需再单独请求详情。"""
+        return {
+            'is_liked': PostInteraction.objects.filter(user=user, post=post, kind=PostInteraction.LIKE).exists(),
+            'like_count': PostInteraction.objects.filter(post=post, kind=PostInteraction.LIKE).count(),
+            'is_favorited': PostInteraction.objects.filter(user=user, post=post, kind=PostInteraction.FAVORITE).exists(),
+            'favorite_count': PostInteraction.objects.filter(post=post, kind=PostInteraction.FAVORITE).count(),
+        }
 
     @action(detail=True, methods=['get', 'post'])
     def comments(self, request, *args, **kwargs):
